@@ -1,5 +1,5 @@
 // 接力排組離線快取。更新排組時把 VERSION 改一個數字。
-var VERSION = 'relay-v2026-12-12';
+var VERSION = 'relay-v2026-12-12b';
 var FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
