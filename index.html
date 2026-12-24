@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>中年級男子組成績查詢</title>
+<title>116年度中年級及10歲以下男子組成績查詢</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a7ea4">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -88,7 +88,7 @@ td.top{color:var(--accent);font-weight:700}
 </head>
 <body>
 <main>
-<h1>中年級男子組成績查詢</h1>
+<h1>116年度 中年級及10歲以下男子組成績查詢</h1>
 <p class="sub">115年議長盃 + 中區(2) + 全國冬季短水道 · 年級組與歲級組雙分類 · <span id="upd"></span><span id="off" hidden>離線中</span></p>
 <div class="tabs" role="tablist">
 <button role="tab" id="t1" aria-selected="true">查成績</button>
@@ -150,15 +150,17 @@ function gname(a){return a[3]==='中'?'中年級':'低年級'}
 // 115 賽季:中年級(105 年 9 月後出生)與低年級全部是 10 及以下。
 // 116 賽季:105 年次轉入 11-12 歲級;中年級沒有出生年的人無法判定,標「?」。
 function next10(a){if(a[2])return +a[2]>=106;return a[3]==='低'?true:null}
-// 依今天日期判斷賽季:2027/1/1 起自動切到 116 賽季(網址加 ?season=116 或 115 可手動預覽)。
-var SEASON=(function(){try{var m=/[?&]season=(11[56])/.exec(location.search);if(m)return +m[1]}catch(e){}return Date.now()>=new Date(2027,0,1).getTime()?116:115})();
+// 目前固定為 116 年度(網址加 ?season=115 可回看舊分組)。
+var SEASON=(function(){try{var m=/[?&]season=(11[56])/.exec(location.search);if(m)return +m[1]}catch(e){}return 116})();
 var S116=SEASON>=116;
 var G=S116?[
  {label:'中年級組',sub:'年級組 · 至 8 月仍適用',f:function(a){return a[3]==='中'}},
  {label:'低年級組',sub:'年級組 · 至 8 月仍適用',f:function(a){return a[3]==='低'}},
  {label:'10歲以下',sub:'116 歲級組 · 106 年次後＋低年級',f:function(a){return next10(a)!==false},ex:1},
  {label:'11-12歲級',sub:'116 歲級組 · 105 年次',f:function(a){return next10(a)===false}},
- {label:'10歲以下 · 各區',sub:'各區去除 105 年次',f:function(a){return next10(a)!==false},ex:1,multi:1}
+ {label:'10歲以下 · 北區',sub:'北區A(2)＋北區B(2)',f:function(a){return next10(a)!==false},ex:1,multi:1,reg:'北區'},
+ {label:'10歲以下 · 中區',sub:'議長盃＋中區(2)',f:function(a){return next10(a)!==false},ex:1,multi:1,reg:'中區'},
+ {label:'10歲以下 · 南區',sub:'南區(2)',f:function(a){return next10(a)!==false},ex:1,multi:1,reg:'南區'}
 ]:[
  {label:'中年級組',sub:'年級組 · 議長盃',f:function(a){return a[3]==='中'}},
  {label:'低年級組',sub:'年級組 · 議長盃',f:function(a){return a[3]==='低'}},
@@ -172,7 +174,9 @@ var GN=S116?[
  '低年級目前只有議長盃成績,名次就是議長盃低年級組的成績排序。',
  '116 賽季 10 歲以下 = 106 年次以後出生,低年級全部包含在內;105 年次已移到 11-12 歲級。標「?」的是出生年未知的中年級選手,先列入供參考。',
  '116 賽季 11-12 歲級 = 104–105 年次。這裡只有我們名單中已知 105 年次的中年級選手(用 115 年成績),不含其他 11-12 歲選手,僅供參考。',
- '把北區A(2)、北區B(2)、南區(2) 與全國冬季短水道(冬短,短池)的 10 歲以下男子成績和我們一起排,並依各場秩序冊出生年去除 105 年次。冬短依秩序冊年次;標「年次?」的是查不到出生年的選手。各場分開比賽,僅供參考。'
+  '北區單獨排名:北區A(2)、北區B(2) 的 10 歲以下男子,依秩序冊出生年去除 105 年次。同一選手取最佳一筆。',
+ '中區單獨排名:我們名單的最佳成績(議長盃＋中區(2)),去除 105 年次;標「年次?」的是出生年未知者。',
+ '南區單獨排名:南區(2) 的 10 歲以下男子,依秩序冊出生年去除 105 年次。'
 ]:[
  '議長盃按年級分組。名次用議長盃與中區(2)兩場的最佳成績,中年級一起排。',
  '低年級目前只有議長盃成績,名次就是議長盃低年級組的成績排序。',
@@ -241,9 +245,9 @@ function dedup(rows,ex){var X={};
   if(x.a&&!c.a)c.a=x.a;if(!x.u)c.known=true;if(x.b<c.b){c.b=x.b;c.g=x.g;c.t=x.a?x.a[1]:x.t}});
  out.forEach(function(x){if(x.known)x.u=false;if(x.a){x.n=x.a[0];x.t=x.a[1]}});return out}
 function ranked2(gi,k){var rows=[];
- var ex=G[gi].ex;P.forEach(function(a){if(ex&&next10(a)===false)return;var b=best(a,k);if(b!=null)rows.push({a:a,b:b,n:a[0],t:a[1],g:'中區',u:ex&&next10(a)===null,pt:a[1]})});
- OX.forEach(function(o){if(ex&&o[3])return;var b=o[4][k];if(b!=null)rows.push({b:b,n:o[0],t:o[1],g:o[2].replace('(2)','')})});
- WX.forEach(function(o){if(ex&&o[3]===105)return;var b=o[2][k];if(b!=null)rows.push({b:b,n:o[0],t:o[1],g:'冬短',u:ex&&!o[3],pt:o[4]})});
+ var ex=G[gi].ex,reg=G[gi].reg;P.forEach(function(a){if(reg&&reg!=='中區')return;if(ex&&next10(a)===false)return;var b=best(a,k);if(b!=null)rows.push({a:a,b:b,n:a[0],t:a[1],g:'中區',u:ex&&next10(a)===null,pt:a[1]})});
+ OX.forEach(function(o){if(reg&&o[2].indexOf(reg)!==0)return;if(ex&&o[3])return;var b=o[4][k];if(b!=null)rows.push({b:b,n:o[0],t:o[1],g:o[2].replace('(2)','')})});
+ WX.forEach(function(o){if(reg)return;if(ex&&o[3]===105)return;var b=o[2][k];if(b!=null)rows.push({b:b,n:o[0],t:o[1],g:'冬短',u:ex&&!o[3],pt:o[4]})});
  rows=dedup(rows,ex);
  rows.sort(function(x,y){return x.b-y.b});rows.forEach(function(x,i){x.r=(i&&rows[i-1].b===x.b)?rows[i-1].r:i+1});return rows}
 function board(){
@@ -286,18 +290,24 @@ $('tbody').addEventListener('click',function(e){var tr=e.target.closest('tr[data
 
 // 接力
 var rc=0;
-function rboard(){var rows=R.filter(function(x){return x[0]===rc});
+// [按鈕名稱, 資料編號, 區域];116 年度北、南區分開排(中區即中區(2) 那兩顆)
+var RC=RN.map(function(s,i){return[s,i]});
+if(S116)RC=RC.slice(0,4).concat([['北區 4×50自由',4,'北區'],['北區 4×50混合',5,'北區'],['南區 4×50自由',4,'南區'],['南區 4×50混合',5,'南區']]);
+function rboard(){var c=RC[rc],rows=R.filter(function(x){return x[0]===c[1]&&(!c[2]||x[2].indexOf('· '+c[2])>-1)});
+  if(c[2])rows=rows.map(function(x,i){var y=x.slice();if(typeof y[1]==='number')y[1]=i+1;return y});
  $('rboard').innerHTML=rows.map(function(x){var ok=typeof x[1]==='number';
   return'<li><span class="n">'+(ok?x[1]:'—')+'</span><span>'+esc(x[2])+'<small>'+x[5].map(function(n,j){return (j+1)+' '+esc(n)}).join('　')+(x[6]?' · '+esc(x[6]):'')+'</small></span><time>'+(ok?f(x[3]):esc(x[4]))+'</time></li>'}).join('')}
-$('rchips').innerHTML=RN.map(function(s,i){return'<button data-i="'+i+'" aria-pressed="'+(i===0)+'">'+s+'</button>'}).join('');
+$('rchips').innerHTML=RC.map(function(c,i){return'<button data-i="'+i+'" aria-pressed="'+(i===0)+'">'+c[0]+'</button>'}).join('');
 $('rchips').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;rc=+b.dataset.i;
  Array.prototype.forEach.call($('rchips').children,function(c){c.setAttribute('aria-pressed',c===b)});rboard()});
 var nc=0;
-function nboard(){var rows=NX.filter(function(x){return x[0]===nc}),n=0;
+var NC=NXN.map(function(s,i){return[s,i]});
+if(S116)NC=NC.slice(0,2).concat([['北區 4×50自由',2,'北區'],['北區 4×50混合',3,'北區'],['南區 4×50自由',2,'南區'],['南區 4×50混合',3,'南區']]);
+function nboard(){var c=NC[nc],rows=NX.filter(function(x){return x[0]===c[1]&&(!c[2]||x[1].indexOf('· '+c[2])>-1)}),n=0;
  function legs(m){return m.map(function(p,j){return(j+1)+' '+esc(p[0])+' '+p[1].toFixed(2)+(p[2]?'(接力)':'')+(p[3]?'?':'')}).join('<br>')}
  $('nboard').innerHTML=rows.map(function(x){var ok=x[2]!=null,tm=ok?x[2]:x[4],m=ok?x[3]:x[5];n+=ok?1:0;
   return'<li><span class="n">'+(ok?n:'—')+'</span><span>'+esc(x[1])+'<small>'+legs(m)+(ok?'':'<br>含出生年未知者(?),僅供參考')+'</small></span><time>'+f(tm)+'</time></li>'}).join('')}
-$('nchips').innerHTML=NXN.map(function(s,i){return'<button data-i="'+i+'" aria-pressed="'+(i===0)+'">'+s+'</button>'}).join('');
+$('nchips').innerHTML=NC.map(function(c,i){return'<button data-i="'+i+'" aria-pressed="'+(i===0)+'">'+c[0]+'</button>'}).join('');
 $('nchips').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;nc=+b.dataset.i;
  Array.prototype.forEach.call($('nchips').children,function(c){c.setAttribute('aria-pressed',c===b)});nboard()});
 
@@ -305,9 +315,10 @@ var VIEWS=[1,2,5,3,4];
 function show(n){VIEWS.forEach(function(i){$('v'+i).hidden=n!==i;$('t'+i).setAttribute('aria-selected',n===i)});
  if(n===2)board();if(n===5)team();if(n===3)rboard();if(n===4)nboard()}
 VIEWS.forEach(function(i){$('t'+i).onclick=function(){show(i)}});
-$('upd').textContent=UPDATED+' · 目前為 '+SEASON+' 賽季';
+$('upd').textContent=UPDATED+' · 目前為 '+SEASON+' 年度';
 if(S116){$('t4').textContent='歲級接力';
- $('v4').querySelector('.hint').textContent='116 賽季 10 歲以下接力最佳組合預估:已去除 105 年次(轉入 11-12 歲級),用個人最佳成績加總,不含接力出發優勢,實際會比預估慢約 2 秒。年級組比賽(全國小學賽、市長盃)105 年次仍可上場,請看「接力」分頁。「各區比較」依各場秩序冊出生年去除 105 年次,同一單位的 A/B/C 隊合併計算。'}
+  $('v3').querySelector('.note').textContent='115 年實際接力成績。議長盃為年級組,中區(2) 與北區、南區為 10 及以下歲級組。北區、中區、南區分開排名;同一隊多場只留最快一筆。';
+ $('v4').querySelector('.hint').textContent='116 賽季 10 歲以下接力最佳組合預估:已去除 105 年次(轉入 11-12 歲級),用個人最佳成績加總,不含接力出發優勢,實際會比預估慢約 2 秒。年級組比賽(全國小學賽、市長盃)105 年次仍可上場,請看「接力」分頁。北區、南區依各場秩序冊出生年去除 105 年次並分開排名,中區見「中區」兩顆按鈕;同一單位的 A/B/C 隊合併計算。'}
 try{var l=localStorage.getItem('lastq');if(l)$('q').value=l;var g=localStorage.getItem('grp');if(g&&+g<G.length){gcur=+g;Array.prototype.forEach.call($('gseg').children,function(c,i){c.setAttribute('aria-pressed',i===gcur)})}
  var tm=localStorage.getItem('team');if(tm&&TM[tm])$('team').value=tm}catch(e){}
 search();
