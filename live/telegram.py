@@ -1,8 +1,10 @@
-"""Telegram 推播。環境變數：TELEGRAM_BOT_TOKEN、TELEGRAM_CHAT_ID（放 GitHub Secrets），
+"""Telegram 推播。環境變數：TELEGRAM_BOT_TOKEN（放 GitHub Secrets），
 TELEGRAM_WATCH（選填，逗號分隔的隊名或姓名，預設 大里假期）。
-直接執行 python3 live/telegram.py 會送一則測試訊息。"""
+收訊對象由 python3 live/telegram.py 配對：找出對機器人按過 Start 的人，用 token 當密碼加密後
+存成 data/chat.enc（repo 是公開的，不能存明碼），再送一則測試訊息。"""
 import json
 import os
+import subprocess
 import sys
 import urllib.error
 import urllib.request
@@ -10,23 +12,54 @@ import urllib.request
 FINAL = ('違規', '逾時', '請假', '棄權', '失格', '未到')
 
 
-def send(text):
-    token, chat = os.environ.get('TELEGRAM_BOT_TOKEN'), os.environ.get('TELEGRAM_CHAT_ID')
-    if not token or not chat:
-        print('沒有設定 TELEGRAM_BOT_TOKEN 或 TELEGRAM_CHAT_ID，略過推播', file=sys.stderr)
-        return False
-    req = urllib.request.Request(
-        f'https://api.telegram.org/bot{token}/sendMessage',
-        json.dumps({'chat_id': chat, 'text': text, 'disable_web_page_preview': True}).encode(),
-        {'Content-Type': 'application/json'})
+CHAT = 'data/chat.enc'
+CRYPT = ['openssl', 'enc', '-aes-256-cbc', '-pbkdf2', '-a', '-A', '-pass', 'env:TELEGRAM_BOT_TOKEN']
+
+
+def call(method, **body):
+    """呼叫 Bot API；失敗回傳 None。不印出網址，網址內含 token。"""
+    url = f"https://api.telegram.org/bot{os.environ['TELEGRAM_BOT_TOKEN']}/{method}"
+    req = urllib.request.Request(url, json.dumps(body).encode(), {'Content-Type': 'application/json'})
     try:
-        urllib.request.urlopen(req, timeout=20).close()
-        return True
-    except urllib.error.HTTPError as e:  # 不印出網址，網址內含 token
-        print('Telegram 傳送失敗，HTTP', e.code, file=sys.stderr)
-    except OSError as e:
-        print('Telegram 傳送失敗', type(e).__name__, file=sys.stderr)
-    return False
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.load(r)['result']
+    except urllib.error.HTTPError as e:
+        print('Telegram 失敗，HTTP', e.code, file=sys.stderr)
+    except (OSError, ValueError) as e:
+        print('Telegram 失敗', type(e).__name__, file=sys.stderr)
+    return None
+
+
+def chat_id():
+    if not os.path.exists(CHAT):
+        return None
+    r = subprocess.run([*CRYPT, '-d', '-in', CHAT], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def send(text):
+    chat = chat_id() if os.environ.get('TELEGRAM_BOT_TOKEN') else None
+    if not chat:
+        print('Telegram 還沒設定好，略過推播', file=sys.stderr)
+        return False
+    return call('sendMessage', chat_id=chat, text=text, disable_web_page_preview=True) is not None
+
+
+def pair():
+    """回傳錯誤說明；成功回傳 None。"""
+    if not os.environ.get('TELEGRAM_BOT_TOKEN'):
+        return '還沒有設定 Secret TELEGRAM_BOT_TOKEN'
+    if chat_id():
+        return None
+    updates = call('getUpdates', allowed_updates=['message'])
+    if updates is None:
+        return '無法連到機器人，請確認 token 正確'
+    chats = {u['message']['chat']['id'] for u in updates
+             if u.get('message', {}).get('chat', {}).get('type') == 'private'}
+    if len(chats) != 1:
+        return '找不到按過 Start 的人，請再按一次' if not chats else '有兩人以上按過 Start，無法判斷要傳給誰'
+    subprocess.run([*CRYPT, '-out', CHAT], input=str(chats.pop()), text=True, check=True)
+    return None
 
 
 def watched():
@@ -66,4 +99,7 @@ def notify(data):
 
 
 if __name__ == '__main__':
+    problem = pair()
+    if problem:
+        sys.exit(problem)
     sys.exit(0 if send('✅ 游泳成績推播測試成功。比賽時，關注的選手一有成績就會傳到這裡。') else 1)

@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: test = 只送一則 Telegram 測試訊息；live = 現在開始抓成績
+        description: test = 配對 Telegram 並送一則測試訊息；live = 現在開始抓成績
         type: choice
         options: [test, live]
         default: test
@@ -18,7 +18,6 @@ permissions:
 env:
   ACTIVITY: '181'
   TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-  TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
   TELEGRAM_WATCH: ${{ vars.TELEGRAM_WATCH }}
 jobs:
   test:
@@ -27,24 +26,20 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - run: bash live/branch.sh
       - run: python3 live/telegram.py
+      - name: 保存配對結果（已加密）
+        run: |
+          cd data
+          git add chat.enc
+          git diff --cached --quiet || { git commit -qm "Telegram 配對"; git push -q origin live-data; }
   live:
     if: github.event_name == 'schedule' || inputs.mode == 'live'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
-      - name: 準備 live-data 分支
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          if git fetch --depth 1 origin live-data; then
-            git worktree add -B live-data data FETCH_HEAD
-          else
-            git worktree add --detach data
-            git -C data checkout --orphan live-data
-            git -C data rm -rfq .
-          fi
+      - run: bash live/branch.sh
       - name: 每 2 分鐘抓成績，有變動就存檔並推播
         run: |
           # cron 每年會重複，只在 2027 年執行
