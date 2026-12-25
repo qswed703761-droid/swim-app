@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>預估賽程表</title>
+<link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
+<style>
+:root{--bg:#eef6f8;--card:#fff;--text:#0f2b38;--muted:#5b7482;--line:#d5e4ea;--accent:#0a7ea4;--soft:#ddf0f6;--warn:#8a5a00;--warnbg:#fff3d6;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0a1a22;--card:#11262f;--text:#e6f2f6;--muted:#8fb0be;--line:#1f3b47;--accent:#4cc3e8;--soft:#14394a;--warn:#ffd27a;--warnbg:#3a2e12;color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;padding-top:env(safe-area-inset-top,0px)}
+main{max-width:600px;margin:0 auto;padding:18px 16px 40px}
+a{color:var(--accent)}
+h1{font-size:22px;margin:8px 0 10px}
+button,select,input{font:inherit;color:var(--text)}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+select,input{width:100%;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);margin:0 0 10px}
+.note{font-size:13px;color:var(--muted);margin:0 2px 10px}
+.warn{font-size:14px;color:var(--warn);background:var(--warnbg);border-radius:12px;padding:10px 12px;margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.chips button{font-size:14px;border:1px solid var(--line);background:var(--card);padding:8px 13px;border-radius:10px}
+.chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--card);font-weight:600}
+.late{display:flex;align-items:center;gap:8px;font-size:14px;margin:0 2px 12px}
+.late span{flex:1}
+.late button{width:44px;height:40px;border:1px solid var(--line);background:var(--card);border-radius:10px;font-size:18px}
+ol{list-style:none;margin:0;padding:0}
+#list>li{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:0 0 8px;overflow:hidden}
+#list>li.past{opacity:.55}
+.ev{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:10px 12px}
+.ev i{font-style:normal;font-weight:700;color:var(--accent);text-align:center;font-variant-numeric:tabular-nums}
+.ev b,.ev small{display:block}
+small{color:var(--muted)}
+.ev time{font-size:20px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;line-height:1.3}
+.ev time small{font-size:13px;font-weight:400}
+summary{padding:8px 12px;border-top:1px dashed var(--line);font-size:14px;color:var(--accent);cursor:pointer}
+.heat{padding:8px 12px;border-top:1px solid var(--line);font-size:14px}
+.heat h3{font-size:14px;margin:0 0 4px}
+.heat li{display:grid;grid-template-columns:44px 5.5em 1fr;gap:6px}
+.heat li.us{color:var(--accent);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<a href="../">← 成績查詢</a>
+<h1>預估賽程表</h1>
+<select id="meet" aria-label="選擇比賽"></select>
+<p class="warn" id="basis" hidden></p>
+<div class="chips" id="days"></div>
+<div class="chips" id="filters"></div>
+<input type="search" id="q" placeholder="輸入選手姓名或隊伍，看幾點下水" aria-label="搜尋選手或隊伍">
+<div class="late"><span id="lateText" aria-live="polite"></span><button id="minus" aria-label="提早 5 分鐘">−</button><button id="plus" aria-label="延後 5 分鐘">＋</button></div>
+<ol id="list"></ol>
+<p class="note" id="msg" hidden></p>
+<p class="note" id="foot">讀取中…</p>
+</main>
+<script>
+var $=function(i){return document.getElementById(i)},WATCH='大里假期',WEEK='日一二三四五六',
+    FILTERS=[['ours','10歲以下男'],['男','男'],['女','女'],['自由式','自'],['仰式','仰'],['蛙式','蛙'],['蝶式','蝶'],['混合式','混'],['接力','接']],
+    data=null,meet=0,day=0,on={ours:true},late=0;
+function el(t,s,c){var e=document.createElement(t);if(s!=null)e.textContent=s;if(c)e.className=c;return e}
+function two(n){return(n<10?'0':'')+n}
+function clock(s){var m=Math.round(s/60)+late;return Math.floor(m/60)+':'+two(m%60)}
+function dur(s){return s<60?s+'秒':Math.floor(s/60)+':'+two(s%60)}
+function ours(e){return e[2]==='10及以下'&&e[3]==='男'}
+function heatAt(e,h){return e[7]+Math.max(0,h-1-e[5]+e[8])*(e[6]+data.gap)}
+function match(e){
+  if(on.ours&&!ours(e))return false;
+  if((on['男']||on['女'])&&!on[e[3]])return false;
+  var relay=e[4].indexOf('接力')>-1,styles=['自由式','仰式','蛙式','蝶式','混合式'].filter(function(k){return on[k]});
+  if(!styles.length&&!on['接力'])return true;
+  return relay?!!on['接力']:styles.some(function(k){return e[4].indexOf(k)>-1});
+}
+function chip(label,pressed,click){var b=el('button',label);b.setAttribute('aria-pressed',pressed);b.addEventListener('click',click);return b}
+function dayStart(m,d){return Date.parse(m.days[d]+'T00:00+08:00')/1000}
+function row(no,title,sub,time,small,end){
+  var li=el('li'),d=el('div',null,'ev'),t=el('time',time),x=el('div');
+  x.append(el('b',title),el('small',sub));t.append(el('small',small));d.append(el('i',no),x,t);li.append(d);
+  if(dayStart(data.meets[meet],day)+end+late*60<Date.now()/1000)li.className='past';
+  return li;
+}
+function heats(e){
+  var box=el('details'),n=e[9].filter(function(r){return r[3].indexOf(WATCH)>-1}).length;
+  box.append(el('summary','看分組'+(n?'（'+WATCH+' '+n+(e[4].indexOf('接力')>-1?' 隊':' 人')+'）':'')));
+  for(var h=1;h<=e[5];h++){
+    var d=el('div',null,'heat'),ol=el('ol');
+    d.append(el('h3','第 '+h+' 組 · 約 '+clock(heatAt(e,h))),ol);
+    e[9].forEach(function(r){if(r[0]!==h)return;var li=el('li',null,r[3].indexOf(WATCH)>-1?'us':'');li.append(el('span',r[1]+' 道'),el('span',r[2]||'接力隊'),el('span',r[3]));ol.append(li)});
+    box.append(d);
+  }
+  return box;
+}
+function draw(){
+  var m=data.meets[meet],q=$('q').value.trim(),out=[],named=!m.guess;
+  $('basis').hidden=named;
+  $('basis').textContent=named?'':'分組還沒公布。以下是用「'+m.guess+'」的項目順序和組數推估，正式賽程可能不同。';
+  $('days').replaceChildren.apply($('days'),m.days.map(function(d,i){var t=new Date(d+'T00:00Z');
+    return chip((t.getUTCMonth()+1)+'/'+t.getUTCDate()+'（'+WEEK[t.getUTCDay()]+'）',i===day,function(){day=i;draw()})}));
+  $('filters').replaceChildren.apply($('filters'),FILTERS.map(function(f){return chip(f[1],!!on[f[0]],function(){
+    var v=!on[f[0]];
+    if(f[0]==='ours'&&v)on['男']=on['女']=false;
+    if((f[0]==='男'||f[0]==='女')&&v){on.ours=false;on[f[0]==='男'?'女':'男']=false}
+    on[f[0]]=v;draw()})}));
+  $('q').hidden=!named;if(!named)q='';
+  $('lateText').textContent=late?'現場比預估'+(late>0?'晚 ':'早 ')+Math.abs(late)+' 分鐘':'現場進度跟預估不同？調整時間';
+  m.events.forEach(function(e){
+    if(e[1]!==day||!match(e))return;
+    if(q){(e[9]||[]).forEach(function(r){
+      if((r[2]+' '+r[3]).indexOf(q)<0)return;
+      out.push([heatAt(e,r[0]),row(e[0],r[2]||r[3],(r[2]?r[3]+' · ':'')+e[4],clock(heatAt(e,r[0])),'第 '+r[0]+' 組 '+r[1]+' 道',heatAt(e,r[0]+1))])});return}
+    var li=row(e[0],e[4],e[2].replace('10及以下','10歲以下').replace('18及以上','18歲以上').replace(/^(\d+)[&~](\d+)$/,'$1–$2歲')+' '+e[3]+'子組',clock(e[7]),dur(e[6])+'/組 · '+e[5]+' 組',e[7]+e[8]*(e[6]+data.gap));
+    if(e[9])li.append(heats(e));
+    out.push([e[7],li])});
+  out.sort(function(a,b){return a[0]-b[0]});
+  $('list').replaceChildren.apply($('list'),out.map(function(x){return x[1]}));
+  $('msg').hidden=!!out.length;$('msg').textContent=q?'這一天沒有找到「'+q+'」的 10歲以下男子項目。':'這一天沒有符合的項目。';
+  $('foot').textContent=m.place+'，每天 8:30 開賽。時間是推估值：每組時間取 115 年中區賽各組最慢選手的平均，再加換場時間，沒有計入休息和頒獎；現場若併組會更早，請提早到檢錄處並以現場廣播為準。資料時間 '+data.updated.slice(5,16).replace('-','/').replace('T',' ')+'，來源中華民國游泳協會。';
+}
+function pick(i){meet=i;day=0;late=0;
+  var today=new Date(Date.now()+288e5).toISOString().slice(0,10),d=data.meets[i].days.indexOf(today);if(d>-1)day=d;
+  $('meet').value=i;draw()}
+$('meet').addEventListener('change',function(){pick(+this.value)});
+$('q').addEventListener('input',draw);
+$('minus').addEventListener('click',function(){late-=5;draw()});
+$('plus').addEventListener('click',function(){late+=5;draw()});
+fetch('data.json').then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(d){data=d;
+  d.meets.forEach(function(m,i){var o=el('option',m.name+(m.guess?'（預估）':''));o.value=i;$('meet').append(o)});pick(0);
+}).catch(function(){$('foot').textContent='讀取失敗，請檢查網路後重新整理。'});
+</script>
+</body>
+</html>
