@@ -40,10 +40,9 @@ summary{padding:8px 12px;border-top:1px dashed var(--line);font-size:14px;color:
 .heat h3{font-size:14px;margin:0 0 4px}
 .heat li{display:grid;grid-template-columns:44px 5.5em 1fr;gap:6px}
 .heat li.us{color:var(--accent);font-weight:600}
-.guess p{margin:0;padding:0 12px 8px;font-size:13px;color:var(--muted)}
-.guess h3{display:flex;justify-content:space-between;gap:8px}
-.guess li{display:block}
-.guess ol{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px}
+.about{margin:0;padding:0 12px 8px;font-size:13px;color:var(--muted)}
+.heat li.team{grid-template-columns:44px 1fr auto;padding:8px 0;border-top:1px solid var(--line)}
+.four{grid-column:2/-1;display:grid;grid-template-columns:1fr 1fr;gap:2px 8px}
 </style>
 </head>
 <body>
@@ -86,29 +85,25 @@ function row(no,title,sub,time,small,end){
   if(dayStart(data.meets[meet],day)+end+late*60<Date.now()/1000)li.className='past';
   return li;
 }
+// relay.json 是人工整理的接力預測，不是官方棒次；build.py 不會動到它
+function guess(e){return ours(e)&&(relay.meets[data.meets[meet].name]||{})[e[4]]||[]}
 function heats(e){
-  var box=el('details'),n=e[9].filter(function(r){return r[3].indexOf(WATCH)>-1}).length;
-  box.append(el('summary','看分組'+(n?'（'+WATCH+' '+n+(e[4].indexOf('接力')>-1?' 隊':' 人')+'）':'')));
+  var box=el('details'),teams=guess(e),n=e[9].filter(function(r){return r[3].indexOf(WATCH)>-1}).length;
+  box.append(el('summary',(teams.length?'分組水道與預測人選':'看分組')+(n?'（'+WATCH+' '+n+(e[4].indexOf('接力')>-1?' 隊':' 人')+'）':'')));
+  if(teams.length){box.open=true;
+    box.append(el('p','人選'+(e[4].indexOf('混合')>-1?'、棒次':'')+'和總秒數是預測，不是官方名單。括號是 50 公尺秒數：「約」是推估，其他是 114、115 年長池最佳成績。預測日期 '+relay.updated.slice(5).replace('-','/')+'。','about'))}
   for(var h=1;h<=e[5];h++){
     var d=el('div',null,'heat'),ol=el('ol');
     d.append(el('h3','第 '+h+' 組 · 約 '+clock(heatAt(e,h))),ol);
-    e[9].forEach(function(r){if(r[0]!==h)return;var li=el('li',null,r[3].indexOf(WATCH)>-1?'us':'');li.append(el('span',r[1]+' 道'),el('span',r[2]||'接力隊'),el('span',r[3]));ol.append(li)});
+    e[9].forEach(function(r){if(r[0]!==h)return;
+      var li=el('li',null,r[3].indexOf(WATCH)>-1?'us':''),i=teams.findIndex(function(t){return t[0]===r[3]});
+      li.append(el('span',r[1]+' 道'));
+      if(i<0)li.append(el('span',r[2]||'接力隊'),el('span',r[3]));
+      else{var four=el('div',null,'four');teams[i][2].forEach(function(x){four.append(el('span',x))});
+        li.className+=' team';li.append(el('b',r[3]),el('span','預測 '+teams[i][1]+'（第 '+(i+1)+'）'),four)}
+      ol.append(li)});
     box.append(d);
   }
-  return box;
-}
-// relay.json 是人工整理的接力預測，不是官方棒次；build.py 不會動到它
-function guess(e){
-  var teams=ours(e)&&(relay.meets[data.meets[meet].name]||{})[e[4]];
-  if(!teams)return null;
-  var box=el('details',null,'guess'),mixed=e[4].indexOf('混合')>-1;box.open=true;
-  box.append(el('summary','預測人選與秒數（非官方名單）'),
-    el('p',(mixed?'棒次也是預測。':'人選不分棒次。')+'括號是 50 公尺秒數：「約」是推估，其他是 114、115 年長池最佳成績。預測日期 '+relay.updated.slice(5).replace('-','/')+'。'));
-  teams.forEach(function(t,i){
-    var d=el('div',null,'heat'),h=el('h3'),ol=el('ol');
-    h.append(el('span',(i+1)+'. '+t[0]),el('span','預測 '+t[1]));
-    t[2].forEach(function(x){ol.append(el('li',x))});
-    d.append(h,ol);box.append(d)});
   return box;
 }
 function dayName(d){var t=new Date(d+'T00:00Z');return(t.getUTCMonth()+1)+'/'+t.getUTCDate()+'（'+WEEK[t.getUTCDay()]+'）'}
@@ -132,7 +127,6 @@ function draw(){
       if(!found(r,q))return;
       out.push([heatAt(e,r[0]),row(e[0],r[2]||r[3],(r[2]?r[3]+' · ':'')+e[4],clock(heatAt(e,r[0])),'第 '+r[0]+' 組 '+r[1]+' 道',heatAt(e,r[0]+1))])});return}
     var li=row(e[0],e[4],e[2].replace('10及以下','10歲以下').replace('18及以上','18歲以上').replace(/^(\d+)[&~](\d+)$/,'$1–$2歲')+' '+e[3]+'子組',clock(e[7]),dur(e[6])+'/組 · '+e[5]+' 組',e[7]+e[8]*(e[6]+data.gap));
-    var g=guess(e);if(g)li.append(g);
     if(e[9])li.append(heats(e));
     out.push([e[7],li])});
   out.sort(function(a,b){return a[0]-b[0]});
