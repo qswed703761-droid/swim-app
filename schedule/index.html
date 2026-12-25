@@ -145,7 +145,16 @@ $('meet').addEventListener('change',function(){pick(+this.value)});
 $('q').addEventListener('input',draw);
 $('minus').addEventListener('click',function(){late-=5;draw()});
 $('plus').addEventListener('click',function(){late+=5;draw()});
-function load(f){return fetch(f).then(function(r){if(!r.ok)throw r.status;return r.json()})}
+// 手機 APP 從背景回來時不會自己重新載入:線上有新版就重新整理。同一版只試一次,避免一直重整
+function fresh(){
+  fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(function(r){
+    var t=r.ok&&r.headers.get('last-modified');
+    if(!t||Date.parse(t)<=Date.parse(document.lastModified)||sessionStorage.fresh===t)return;
+    sessionStorage.fresh=t;location.reload();
+  }).catch(function(){});
+}
+fresh();document.addEventListener('visibilitychange',function(){if(!document.hidden)fresh()});
+function load(f){return fetch(f,{cache:'no-cache'}).then(function(r){if(!r.ok)throw r.status;return r.json()})}
 // 接力預測讀不到時，賽程照常顯示
 Promise.all([load('data.json'),load('relay.json').catch(function(){return relay})]).then(function(a){var d=data=a[0];relay=a[1];
   d.meets.forEach(function(m,i){var o=el('option',m.name+(m.guess?'（預估）':''));o.value=i;$('meet').append(o)});pick(0);
