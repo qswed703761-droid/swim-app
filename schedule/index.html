@@ -40,6 +40,10 @@ summary{padding:8px 12px;border-top:1px dashed var(--line);font-size:14px;color:
 .heat h3{font-size:14px;margin:0 0 4px}
 .heat li{display:grid;grid-template-columns:44px 5.5em 1fr;gap:6px}
 .heat li.us{color:var(--accent);font-weight:600}
+.guess p{margin:0;padding:0 12px 8px;font-size:13px;color:var(--muted)}
+.guess h3{display:flex;justify-content:space-between;gap:8px}
+.guess li{display:block}
+.guess ol{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px}
 </style>
 </head>
 <body>
@@ -60,7 +64,7 @@ summary{padding:8px 12px;border-top:1px dashed var(--line);font-size:14px;color:
 <script>
 var $=function(i){return document.getElementById(i)},WATCH='大里假期',WEEK='日一二三四五六',
     FILTERS=[['ours','10歲以下男'],['男','男'],['女','女'],['自由式','自'],['仰式','仰'],['蛙式','蛙'],['蝶式','蝶'],['混合式','混'],['混合式接力','混接'],['自由式接力','自接']],
-    data=null,meet=0,day=0,on={ours:true},late=0;
+    data=null,relay={meets:{}},meet=0,day=0,on={ours:true},late=0;
 function el(t,s,c){var e=document.createElement(t);if(s!=null)e.textContent=s;if(c)e.className=c;return e}
 function two(n){return(n<10?'0':'')+n}
 function clock(s){var m=Math.round(s/60)+late;return Math.floor(m/60)+':'+two(m%60)}
@@ -93,6 +97,20 @@ function heats(e){
   }
   return box;
 }
+// relay.json 是人工整理的接力預測，不是官方棒次；build.py 不會動到它
+function guess(e){
+  var teams=ours(e)&&(relay.meets[data.meets[meet].name]||{})[e[4]];
+  if(!teams)return null;
+  var box=el('details',null,'guess'),mixed=e[4].indexOf('混合')>-1;box.open=true;
+  box.append(el('summary','預測人選與秒數（非官方名單）'),
+    el('p',(mixed?'棒次也是預測。':'人選不分棒次。')+'括號是 50 公尺秒數：「約」是推估，其他是 114、115 年長池最佳成績。預測日期 '+relay.updated.slice(5).replace('-','/')+'。'));
+  teams.forEach(function(t,i){
+    var d=el('div',null,'heat'),h=el('h3'),ol=el('ol');
+    h.append(el('span',(i+1)+'. '+t[0]),el('span','預測 '+t[1]));
+    t[2].forEach(function(x){ol.append(el('li',x))});
+    d.append(h,ol);box.append(d)});
+  return box;
+}
 function dayName(d){var t=new Date(d+'T00:00Z');return(t.getUTCMonth()+1)+'/'+t.getUTCDate()+'（'+WEEK[t.getUTCDay()]+'）'}
 function found(r,q){return(r[2]+' '+r[3]).indexOf(q)>-1}
 function draw(){
@@ -114,6 +132,7 @@ function draw(){
       if(!found(r,q))return;
       out.push([heatAt(e,r[0]),row(e[0],r[2]||r[3],(r[2]?r[3]+' · ':'')+e[4],clock(heatAt(e,r[0])),'第 '+r[0]+' 組 '+r[1]+' 道',heatAt(e,r[0]+1))])});return}
     var li=row(e[0],e[4],e[2].replace('10及以下','10歲以下').replace('18及以上','18歲以上').replace(/^(\d+)[&~](\d+)$/,'$1–$2歲')+' '+e[3]+'子組',clock(e[7]),dur(e[6])+'/組 · '+e[5]+' 組',e[7]+e[8]*(e[6]+data.gap));
+    var g=guess(e);if(g)li.append(g);
     if(e[9])li.append(heats(e));
     out.push([e[7],li])});
   out.sort(function(a,b){return a[0]-b[0]});
@@ -132,7 +151,9 @@ $('meet').addEventListener('change',function(){pick(+this.value)});
 $('q').addEventListener('input',draw);
 $('minus').addEventListener('click',function(){late-=5;draw()});
 $('plus').addEventListener('click',function(){late+=5;draw()});
-fetch('data.json').then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(d){data=d;
+function load(f){return fetch(f).then(function(r){if(!r.ok)throw r.status;return r.json()})}
+// 接力預測讀不到時，賽程照常顯示
+Promise.all([load('data.json'),load('relay.json').catch(function(){return relay})]).then(function(a){var d=data=a[0];relay=a[1];
   d.meets.forEach(function(m,i){var o=el('option',m.name+(m.guess?'（預估）':''));o.value=i;$('meet').append(o)});pick(0);
 }).catch(function(){$('foot').textContent='讀取失敗，請檢查網路後重新整理。'});
 </script>
