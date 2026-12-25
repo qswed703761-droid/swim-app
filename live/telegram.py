@@ -1,5 +1,6 @@
 """Telegram 推播。環境變數：TELEGRAM_BOT_TOKEN（放 GitHub Secrets），
-TELEGRAM_WATCH（選填，逗號分隔的隊名或姓名，預設 大里假期）。
+TELEGRAM_WATCH（選填，逗號分隔的隊名或姓名，預設 大里假期），
+TELEGRAM_TOP（選填，例如 8：不看關注名單，改成每個項目比完後推前 8 名）。
 收訊對象由 python3 live/telegram.py 配對：找出對機器人按過 Start 的人，用 token 當密碼加密後
 存成 data/chat.enc（repo 是公開的，不能存明碼），再送一則測試訊息。"""
 import json
@@ -7,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -140,6 +142,48 @@ def line(r, event):
 
 
 def notify(data):
+    top = int(os.environ.get('TELEGRAM_TOP') or 0)
+    return notify_top(data, top) if top else notify_watched(data)
+
+
+QUIET = 15 * 60  # 有人狀態不明時，成績 15 分鐘沒變動就當作比完
+
+
+def notify_top(data, top):
+    """每個項目比完推一次前幾名。之後只有名次或成績更正，或官網補齊分段時才再推。"""
+    sent, seen, count = data.setdefault('sent', {}), data.setdefault('seen', {}), 0
+    for rsid, e in data['events'].items():
+        timed = sorted((r for r in e['rows'] if seconds(r['time'])), key=lambda r: seconds(r['time']))
+        if not timed:
+            continue
+        progress = [len(timed), sum(seconds(r['time']) for r in timed)]
+        if seen.get(rsid, [None])[0] != progress:
+            seen[rsid] = [progress, time.time()]
+        waiting = any(not r['time'] and r['status'] not in FINAL for r in e['rows'])
+        if waiting and time.time() - seen[rsid][1] < QUIET:
+            continue
+        for r in timed:
+            r_rank = 1 + sum(seconds(x['time']) < seconds(r['time']) for x in timed)
+            r['place'] = int(r['rank']) if r['rank'].isdigit() else r_rank
+        best = sorted((r for r in timed if r['place'] <= top), key=lambda r: r['place'])
+        total = distance(e['name'])
+        full = total < 100 or all(len(cumulative(r, total)) == total // 50 - 1 for r in best)
+        state = [[r['team'], r['name'], r['time'], r['place']] for r in best]
+        for r in timed:
+            del r['place']
+        old = sent.get(f'top|{rsid}')
+        if old and old[0] == state and (old[1] or not full):
+            continue
+        tag = '' if not old else '（更正）' if old[0] != state else '（官網分段已補上）'
+        body = [f"{'🥇🥈🥉'[s[3] - 1] if s[3] <= 3 else f'{s[3]}.'} {r['name'] or '接力'}（{r['team']}）{r['time']}"
+                + laps(r, e['name']) for s, r in zip(state, best)]
+        if send(f"🏊 {data.get('title', '')} 10歲以下男子\n{e['name']} 前 {top} 名{tag}\n" + '\n'.join(body)):
+            sent[f'top|{rsid}'] = [state, full]
+            count += 1
+    return count
+
+
+def notify_watched(data):
     """推播關注對象的新成績、更正，以及較晚公布的分段；成功送出才記到 data['sent']。回傳送出的則數。"""
     sent, watch, count = data.setdefault('sent', {}), watched(), 0
     for rsid, e in data['events'].items():

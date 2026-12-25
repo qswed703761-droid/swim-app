@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>中區賽即時成績</title>
+<title>即時成績</title>
 <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
 <style>
 :root{--bg:#eef6f8;--card:#fff;--text:#0f2b38;--muted:#5b7482;--line:#d5e4ea;--accent:#0a7ea4;--soft:#ddf0f6;color-scheme:light}
@@ -28,7 +28,7 @@ time{font-weight:700;font-variant-numeric:tabular-nums}
 <body>
 <main>
 <a href="../">← 成績查詢</a>
-<h1>中區(1) 即時成績</h1>
+<h1 id="ttl">即時成績</h1>
 <p class="sub">10歲以下男子 · <span id="upd">讀取中…</span></p>
 <select id="ev" aria-label="選擇項目"></select>
 <input type="search" id="q" placeholder="篩選姓名或隊伍" aria-label="篩選姓名或隊伍">
@@ -55,13 +55,14 @@ function draw(){
     m.append(el('small',r.team));if(r.split)m.append(el('small',r.split));if(r.note)m.append(el('small',r.note));
     li.append(el('b',r.rank||'—'),m,el('time',r.time||r.status));return li}));
   $('list').hidden=!rows.length;$('msg').hidden=!!rows.length;$('msg').textContent=q?'這個項目沒有符合的成績。':'這個項目還沒有成績。';
+  $('ttl').textContent=(data.title||'')+' 即時成績';
   $('upd').textContent='資料時間 '+(data.updated||'').slice(5,16).replace('-','/').replace('T',' ');
 }
 function load(){
   fetch(API,{headers:{Accept:'application/vnd.github.raw'},cache:'no-store'}).then(function(r){if(!r.ok)throw r.status;return r.json()})
   .catch(function(){return fetch(RAW,{cache:'no-store'}).then(function(r){if(!r.ok)throw r.status;return r.json()})})
   .then(function(d){data=d;draw()})
-  .catch(function(){if(!data){$('upd').textContent='目前沒有即時資料';$('msg').hidden=false;$('list').hidden=true;$('msg').textContent='比賽期間（2/19–2/21）才會有成績。'}});
+  .catch(function(){if(!data){$('upd').textContent='目前沒有即時資料';$('msg').hidden=false;$('list').hidden=true;$('msg').textContent='比賽期間才會有成績。'}});
 }
 $('ev').addEventListener('change',function(){cur=this.value;draw()});
 $('q').addEventListener('input',draw);

@@ -86,6 +86,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--base', default='https://ctsa.utk.com.tw/CTSA/public/race/')
     ap.add_argument('--activity', required=True)
+    ap.add_argument('--title', default='', help='賽事名稱，顯示在頁面與推播')
     ap.add_argument('--out', required=True)
     ap.add_argument('--date', help='MM/DD，預設今天；all = 全部')
     ap.add_argument('--until', help='HH:MM 台灣時間')
@@ -99,6 +100,7 @@ def main():
     data = json.loads(out.read_text('utf8')) if out.exists() else {}
     if data.get('activity') != a.activity:
         data = {'activity': a.activity, 'events': {}}
+    data['title'] = a.title
     start, events, planned = now(), [], None
     end = start
     if a.until:
