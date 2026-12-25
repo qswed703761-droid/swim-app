@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>中區賽即時成績</title>
+<link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
+<style>
+:root{--bg:#eef6f8;--card:#fff;--text:#0f2b38;--muted:#5b7482;--line:#d5e4ea;--accent:#0a7ea4;--soft:#ddf0f6;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0a1a22;--card:#11262f;--text:#e6f2f6;--muted:#8fb0be;--line:#1f3b47;--accent:#4cc3e8;--soft:#14394a;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;padding-top:env(safe-area-inset-top,0px)}
+main{max-width:600px;margin:0 auto;padding:18px 16px 40px}
+a{color:var(--accent)}
+h1{font-size:22px;margin:8px 0 2px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+select,input{width:100%;font:inherit;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--text);margin:0 0 10px}
+ol{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+li{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+li:last-child{border:0}
+li.us{background:var(--soft)}
+li b{color:var(--accent);text-align:center}
+small{display:block;color:var(--muted);overflow-wrap:anywhere}
+time{font-weight:700;font-variant-numeric:tabular-nums}
+.empty{color:var(--muted);padding:14px 2px}
+</style>
+</head>
+<body>
+<main>
+<a href="../">← 成績查詢</a>
+<h1>中區(1) 即時成績</h1>
+<p class="sub">10歲以下男子 · <span id="upd">讀取中…</span></p>
+<select id="ev" aria-label="選擇項目"></select>
+<input type="search" id="q" placeholder="篩選姓名或隊伍" aria-label="篩選姓名或隊伍">
+<ol id="list"></ol>
+<p class="empty" id="msg" hidden></p>
+<p class="sub">來源：中華民國游泳協會成績查詢，賽後以官方公告為準。這一頁每 2 分鐘自動更新。</p>
+</main>
+<script>
+var API='https://api.github.com/repos/qswed703761-droid/swim-app/contents/live.json?ref=live-data',
+    RAW='https://raw.githubusercontent.com/qswed703761-droid/swim-app/live-data/live.json',
+    WATCH='大里假期',data=null,cur='',$=function(i){return document.getElementById(i)};
+function el(t,s){var e=document.createElement(t);if(s)e.textContent=s;return e}
+function done(e){return e.rows.filter(function(r){return r.time}).length}
+function draw(){
+  if(!data)return;
+  var ids=Object.keys(data.events).sort(function(a,b){return data.events[a].date<data.events[b].date?-1:data.events[a].date>data.events[b].date?1:0});
+  if(!data.events[cur]){var w=ids.filter(function(i){return done(data.events[i])});cur=w[w.length-1]||ids[0]||''}
+  $('ev').replaceChildren.apply($('ev'),ids.map(function(i){var e=data.events[i],o=el('option',e.date+' '+e.name+'（'+done(e)+'/'+e.rows.length+'）');o.value=i;return o}));
+  $('ev').value=cur;
+  var q=$('q').value.trim(),e=data.events[cur],rows=e?e.rows.filter(function(r){return(r.time||(r.status&&r.status!=='未檢錄'))&&(!q||r.name.indexOf(q)>-1||r.team.indexOf(q)>-1)}):[];
+  rows.sort(function(a,b){return(+a.rank||1e6)-(+b.rank||1e6)});
+  $('list').replaceChildren.apply($('list'),rows.map(function(r){
+    var li=el('li'),m=el('span',r.name||r.team);if(r.team.indexOf(WATCH)>-1)li.className='us';
+    m.append(el('small',r.team));if(r.split)m.append(el('small',r.split));if(r.note)m.append(el('small',r.note));
+    li.append(el('b',r.rank||'—'),m,el('time',r.time||r.status));return li}));
+  $('list').hidden=!rows.length;$('msg').hidden=!!rows.length;$('msg').textContent=q?'這個項目沒有符合的成績。':'這個項目還沒有成績。';
+  $('upd').textContent='資料時間 '+(data.updated||'').slice(5,16).replace('-','/').replace('T',' ');
+}
+function load(){
+  fetch(API,{headers:{Accept:'application/vnd.github.raw'},cache:'no-store'}).then(function(r){if(!r.ok)throw r.status;return r.json()})
+  .catch(function(){return fetch(RAW,{cache:'no-store'}).then(function(r){if(!r.ok)throw r.status;return r.json()})})
+  .then(function(d){data=d;draw()})
+  .catch(function(){if(!data){$('upd').textContent='目前沒有即時資料';$('msg').hidden=false;$('list').hidden=true;$('msg').textContent='比賽期間（2/19–2/21）才會有成績。'}});
+}
+$('ev').addEventListener('change',function(){cur=this.value;draw()});
+$('q').addEventListener('input',draw);
+load();setInterval(function(){if(!document.hidden)load()},120000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)load()});
+</script>
+</body>
+</html>

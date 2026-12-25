@@ -91,6 +91,7 @@ td.top{color:var(--accent);font-weight:700}
 <main>
 <h1>116年度 中年級及10歲以下男子組成績查詢</h1>
 <p class="sub">115年議長盃 + 中區(2) + 全國冬季短水道 · 年級組與歲級組雙分類 · <span id="upd"></span><span id="off" hidden>離線中</span></p>
+<a id="live" class="more" style="margin:0 0 14px;text-align:center;text-decoration:none;font-weight:600" href="https://qswed703761-droid.github.io/swim-app/live/" hidden>🔴 中區賽即時成績</a>
 <div class="tabs" role="tablist">
 <button role="tab" id="t1" aria-selected="true">查成績</button>
 <button role="tab" id="t2" aria-selected="false">排行榜</button>
@@ -146,6 +147,8 @@ var rcnt=RN.map(function(_,e){return R.filter(function(x){return x[0]===e}).leng
 var UPDATED='資料:議長盃中年級、低年級男子組 + 中區(2) 10 及以下 + 全國冬季短水道(備註)';
 
 var $=function(i){return document.getElementById(i)};
+// 中區(1) 比賽期間(2027/2/19–2/22)才顯示即時成績入口
+(function(){var n=Date.now();$('live').hidden=!(n>=Date.parse('2027-02-19T00:00+08:00')&&n<Date.parse('2027-02-23T00:00+08:00'))})();
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function f(t){if(t==null)return'—';if(typeof t==='string')return esc(t);var m=Math.floor(t/60),s=(t-m*60).toFixed(2);if(s.length<5)s='0'+s;return(m<10?'0':'')+m+':'+s}
 function fs(t){if(typeof t!=='number')return'—';return t<60?t.toFixed(2):f(t)}
