@@ -91,28 +91,41 @@ def cumulative(r, total):
     return out
 
 
+# 每 50 公尺佔總成績的比例，取自 115 年中區(2) 10 歲以下男子完整分段的中位數，用來推算官網缺的分段
+RATIO = {
+    '100公尺自由式': (.473, .527), '100公尺仰式': (.489, .511),
+    '100公尺蛙式': (.475, .525), '100公尺蝶式': (.455, .545),
+    '200公尺自由式': (.228, .260, .264, .247), '200公尺混合式': (.230, .258, .292, .221),
+    '4×50公尺自由式接力': (.251, .249, .257, .243), '4×50公尺混合式接力': (.258, .280, .245, .217),
+}
+
+
 def laps(r, event):
-    """每 50 公尺分段文字；官網缺的距離合併成一段。沒有分段回傳空字串。"""
-    total = distance(event)
+    """每 50 公尺分段文字。官網缺的依 RATIO 分配已知的時間，前面加「約」。"""
+    total, ratio = distance(event), RATIO.get(event)
     marks, end = cumulative(r, total), seconds(r['time'])
-    if not marks:
-        return ''
-    if end:
+    if end and total >= 100:
         marks = {**marks, total: end}
+    if not ratio or not marks:
+        return ''
     names, relay = r['name'].split(), '接力' in event
     styles = ('仰蛙蝶自' if relay else '蝶仰蛙自') if '混合' in event else ''
     out, d0, t0 = [], 0, 0
     for d, t in marks.items():
-        label = f'{d0}–{d}'
-        if d - d0 == 50 and total == 200:
-            i = d0 // 50
+        idx = range(d0 // 50, d // 50)
+        whole, left = sum(ratio[i] for i in idx), t - t0
+        for i in idx:
+            # 最後一段用減的，各段加總才會等於已知時間
+            lap = left if i == idx[-1] else round((t - t0) * ratio[i] / whole, 2)
+            left -= lap
+            label = f'{i * 50}–{i * 50 + 50}'
             if relay and len(names) == 4:
                 label = names[i] + (f'({styles[i]})' if styles else '')
             elif styles:
                 label = styles[i]
-        elif total == 100:
-            label = '前50' if d == 50 else '後50'
-        out.append(f'{label} {show(t - t0)}')
+            elif total == 100:
+                label = ('前50', '後50')[i]
+            out.append(f"{label} {'約 ' if len(idx) > 1 else ''}{show(lap)}")
         d0, t0 = d, t
     return '\n　分段 ' + '｜'.join(out)
 
@@ -144,7 +157,7 @@ def notify(data):
             elif old[0] != state:
                 tag = '\n　（成績更正）'
             elif n > old[1]:
-                tag = '\n　（補上分段）'
+                tag = '\n　（官網分段已補上）'
             else:
                 continue
             new.append((key, [state, n], line(r, e['name']) + tag))
