@@ -4,6 +4,7 @@ TELEGRAM_WATCH（選填，逗號分隔的隊名或姓名，預設 大里假期�
 存成 data/chat.enc（repo 是公開的，不能存明碼），再送一則測試訊息。"""
 import json
 import os
+import re
 import subprocess
 import sys
 import urllib.error
@@ -66,34 +67,91 @@ def watched():
     return [w.strip() for w in (os.environ.get('TELEGRAM_WATCH') or '大里假期').split(',') if w.strip()]
 
 
-def line(r):
+def seconds(s):
+    m = re.fullmatch(r'(?:(\d+):)?(\d+(?:\.\d+)?)', s or '')
+    return int(m[1] or 0) * 60 + float(m[2]) if m else None
+
+
+def show(t):
+    return f'{t:.2f}' if t < 60 else f'{int(t // 60)}:{t % 60:05.2f}'
+
+
+def distance(event):
+    m = re.search(r'(?:(\d+)\s*[×xX]\s*)?(\d+)公尺', event)
+    return int(m[1] or 1) * int(m[2]) if m else 0
+
+
+def cumulative(r, total):
+    """官網「50M:38.81 100M:1:18.36」轉成 {50: 38.81}，不含終點，也略過不合理的數字。"""
+    end, out, last = seconds(r['time']), {}, 0
+    for d, s in re.findall(r'(\d+)M:([\d:.]+)', r['split']):
+        t = seconds(s)
+        if t and int(d) < total and last < t < (end or 1e9):
+            out[int(d)] = last = t
+    return out
+
+
+def laps(r, event):
+    """每 50 公尺分段文字；官網缺的距離合併成一段。沒有分段回傳空字串。"""
+    total = distance(event)
+    marks, end = cumulative(r, total), seconds(r['time'])
+    if not marks:
+        return ''
+    if end:
+        marks = {**marks, total: end}
+    names, relay = r['name'].split(), '接力' in event
+    styles = ('仰蛙蝶自' if relay else '蝶仰蛙自') if '混合' in event else ''
+    out, d0, t0 = [], 0, 0
+    for d, t in marks.items():
+        label = f'{d0}–{d}'
+        if d - d0 == 50 and total == 200:
+            i = d0 // 50
+            if relay and len(names) == 4:
+                label = names[i] + (f'({styles[i]})' if styles else '')
+            elif styles:
+                label = styles[i]
+        elif total == 100:
+            label = '前50' if d == 50 else '後50'
+        out.append(f'{label} {show(t - t0)}')
+        d0, t0 = d, t
+    return '\n　分段 ' + '｜'.join(out)
+
+
+def line(r, event):
     who = f"{r['name'] or '接力'}（{r['team']}）"
     if not r['time']:
-        return f"・{who} {r['status']}" + (f"：{r['note']}" if r['note'] else '')
-    s = f"・{who} {r['time']}" + (f" 目前第 {r['rank']} 名" if r['rank'] else '')
-    if len(r['split'].split()) > 1 or (r['split'] and not r['split'].startswith('50M:' + r['time'].lstrip('0:'))):
-        s += f"\n　分段 {r['split']}"
-    return s
+        s = f"・{who} {r['status']}" + (f"：{r['note']}" if r['note'] else '')
+    else:
+        s = f"・{who} {r['time']}" + (f" 目前第 {r['rank']} 名" if r['rank'] else '')
+    return s + laps(r, event)
 
 
 def notify(data):
-    """推播關注對象的新成績或更正；成功送出才記到 data['sent']。回傳送出的則數。"""
+    """推播關注對象的新成績、更正，以及較晚公布的分段；成功送出才記到 data['sent']。回傳送出的則數。"""
     sent, watch, count = data.setdefault('sent', {}), watched(), 0
     for rsid, e in data['events'].items():
-        new = {}
+        new = []
         for r in e['rows']:
             if not any(w in r['team'] or w in r['name'] for w in watch):
                 continue
             state = r['time'] or (r['status'] if r['status'] in FINAL else '')
+            if not state:
+                continue
             key = f"{rsid}|{r['team']}|{r['heat']}|{r['lane']}"
-            if state and sent.get(key) != state:
-                new[key] = (state, r)
-        items = list(new.items())
-        for i in range(0, len(items), 20):
-            part = items[i:i + 20]
-            rows = [line(r) + ('（更正）' if k in sent else '') for k, (_, r) in part]
-            if send(f"🏊 10歲以下男子 {e['name']}\n" + '\n'.join(rows)):
-                sent.update({k: s for k, (s, _) in part})
+            old, n = sent.get(key), len(cumulative(r, distance(e['name'])))
+            if not old:
+                tag = ''
+            elif old[0] != state:
+                tag = '\n　（成績更正）'
+            elif n > old[1]:
+                tag = '\n　（補上分段）'
+            else:
+                continue
+            new.append((key, [state, n], line(r, e['name']) + tag))
+        for i in range(0, len(new), 15):
+            part = new[i:i + 15]
+            if send(f"🏊 10歲以下男子 {e['name']}\n" + '\n'.join(x[2] for x in part)):
+                sent.update({k: s for k, s, _ in part})
                 count += 1
     return count
 
