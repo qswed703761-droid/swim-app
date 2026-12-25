@@ -347,6 +347,15 @@ search();
 (function(){
  if(/ Line\//i.test(navigator.userAgent)&&!/openExternalBrowser/.test(location.search)){location.replace(location.pathname+'?openExternalBrowser=1');return}
  if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(function(){});
+ // 手機 APP 從背景回來時不會自己重新載入:線上有新版就重新整理。同一版只試一次,避免一直重整
+ function fresh(){
+   fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(function(r){
+     var t=r.ok&&r.headers.get('last-modified');
+     if(!t||Date.parse(t)<=Date.parse(document.lastModified)||sessionStorage.fresh===t)return;
+     sessionStorage.fresh=t;location.reload();
+   }).catch(function(){});
+ }
+ if(/github\.io$|^localhost$/.test(location.hostname)){fresh();document.addEventListener('visibilitychange',function(){if(!document.hidden)fresh()})}
  var off=document.getElementById('off');function net(){off.hidden=navigator.onLine}net();addEventListener('online',net);addEventListener('offline',net);
  var standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
  var box=document.getElementById('inst'),msg=document.getElementById('instMsg'),go=document.getElementById('instGo'),dp=null;
