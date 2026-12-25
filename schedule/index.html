@@ -59,7 +59,7 @@ summary{padding:8px 12px;border-top:1px dashed var(--line);font-size:14px;color:
 </main>
 <script>
 var $=function(i){return document.getElementById(i)},WATCH='大里假期',WEEK='日一二三四五六',
-    FILTERS=[['ours','10歲以下男'],['男','男'],['女','女'],['自由式','自'],['仰式','仰'],['蛙式','蛙'],['蝶式','蝶'],['混合式','混'],['接力','接']],
+    FILTERS=[['ours','10歲以下男'],['男','男'],['女','女'],['自由式','自'],['仰式','仰'],['蛙式','蛙'],['蝶式','蝶'],['混合式','混'],['混合式接力','混接'],['自由式接力','自接']],
     data=null,meet=0,day=0,on={ours:true},late=0;
 function el(t,s,c){var e=document.createElement(t);if(s!=null)e.textContent=s;if(c)e.className=c;return e}
 function two(n){return(n<10?'0':'')+n}
@@ -70,10 +70,9 @@ function heatAt(e,h){return e[7]+Math.max(0,h-1-e[5]+e[8])*(e[6]+data.gap)}
 function match(e){
   if(on.ours&&!ours(e))return false;
   if((on['男']||on['女'])&&!on[e[3]])return false;
-  if(on['接力']&&e[4].indexOf('接力')<0)return false;
-  // 泳式包含同泳式的接力，例如「混」也列出 4×50 混合式接力
-  var styles=['自由式','仰式','蛙式','蝶式','混合式'].filter(function(k){return on[k]});
-  return !styles.length||styles.some(function(k){return e[4].indexOf(k)>-1});
+  // 項目名稱結尾就是泳式或接力種類，所以「混」不會列出混合式接力
+  var kinds=FILTERS.slice(3).filter(function(f){return on[f[0]]});
+  return !kinds.length||kinds.some(function(f){return e[4].slice(-f[0].length)===f[0]});
 }
 function chip(label,pressed,click){var b=el('button',label);b.setAttribute('aria-pressed',pressed);b.addEventListener('click',click);return b}
 function dayStart(m,d){return Date.parse(m.days[d]+'T00:00+08:00')/1000}
