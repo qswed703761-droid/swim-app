@@ -1,0 +1,28 @@
+name: probe
+on:
+  push:
+    branches: [claude/project-thread-8eq6vw]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_TOP: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash live/branch.sh
+      - run: |
+          cat > /tmp/p.py <<'P'
+          import sys
+          sys.path.insert(0, 'live')
+          import fetch, telegram
+          base = 'https://ctsa.utk.com.tw/CTSA_115/public/race/'
+          ev = {i: {'date': d, 'name': n, 'rows': fetch.results(base, '178', i)}
+                for i, d, n in fetch.schedule(base, '178') if n in ('100公尺自由式', '4×50公尺混合式接力')}
+          print('EVENTS', {e['name']: len(e['rows']) for e in ev.values()})
+          print('SENT', telegram.notify({'title': '【試播】115年南區(2)', 'events': ev}))
+          P
+          python3 /tmp/p.py

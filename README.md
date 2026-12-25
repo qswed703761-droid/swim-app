@@ -20,10 +20,10 @@
 2. 把 sw.js 第 2 行 VERSION 改成新日期。
 3. 重新上傳。手機下次連網打開 APP 就會自動換成新版。
 
-## 中區賽即時成績與 Telegram 推播
-- `.github/workflows/live.yml`:2027/2/19–2/21 台灣時間約 08:10–19:45,每 2 分鐘抓一次中華泳協成績(10 歲以下男子),存到 `live-data` 分支的 `live.json`,由 `live/` 頁面顯示。
-- 推播:在 Settings → Secrets and variables → Actions 新增 Secret `TELEGRAM_BOT_TOKEN`,並在 Telegram 對機器人按 Start;執行一次 test 就會自動配對(加密存在 `live-data` 分支)。預設只推播隊名含「大里假期」的選手與接力;要改關注對象,在 Variables 新增 `TELEGRAM_WATCH`(隊名或姓名,逗號分隔)。
-- 測試:Actions → 中區賽即時成績 → Run workflow → 選 test。
+## 比賽即時成績與 Telegram 推播
+- `.github/workflows/live.yml`:南區(1) 2027/1/9–1/10、中區(1) 2/19–2/21 台灣時間約 08:10–19:45,每 2 分鐘抓一次中華泳協成績(10 歲以下男子),存到 `live-data` 分支的 `live.json`,由 `live/` 頁面顯示。
+- 推播:南區(1) 每個項目比完推前 8 名;中區(1) 推關注的隊伍。在 Settings → Secrets and variables → Actions 新增 Secret `TELEGRAM_BOT_TOKEN`,並在 Telegram 對機器人按 Start;執行一次 test 就會自動配對(加密存在 `live-data` 分支)。預設只推播隊名含「大里假期」的選手與接力;要改關注對象,在 Variables 新增 `TELEGRAM_WATCH`(隊名或姓名,逗號分隔)。
+- 測試:Actions → 比賽即時成績 → Run workflow → 選 test。
 
 ## 預估賽程表
 - `schedule/`:列出每個項目的預估開始時間、每組時間和組數。執行 `python3 schedule/build.py`(約 1 分鐘)會重抓官網並更新 `data.json`,更新後 commit 即可,不用改 sw.js。

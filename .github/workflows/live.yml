@@ -1,10 +1,13 @@
-name: 中區賽即時成績
-# 116 年中區(1)：2027/2/19–2/21。排程時間是 UTC，台灣時間要加 8 小時。
+name: 比賽即時成績
+# 116 年南區(1)：2027/1/9–1/10（各項前 8 名）；中區(1)：2027/2/19–2/21（關注的隊伍）。
+# 排程時間是 UTC，台灣時間要加 8 小時。
 # GitHub 單次執行最長 6 小時，所以一天分兩段；第二段會等第一段結束。
 on:
   schedule:
-    - cron: '10 0 19-21 2 *'   # 台灣 08:10 起
-    - cron: '30 5 19-21 2 *'   # 台灣 13:30 起
+    - cron: '10 0 9-10 1 *'    # 南區，台灣 08:10 起
+    - cron: '30 5 9-10 1 *'    # 南區，台灣 13:30 起
+    - cron: '10 0 19-21 2 *'   # 中區，台灣 08:10 起
+    - cron: '30 5 19-21 2 *'   # 中區，台灣 13:30 起
   workflow_dispatch:
     inputs:
       mode:
@@ -16,7 +19,6 @@ concurrency: live-results
 permissions:
   contents: write
 env:
-  ACTIVITY: '181'
   TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
   TELEGRAM_WATCH: ${{ vars.TELEGRAM_WATCH }}
 jobs:
@@ -44,5 +46,11 @@ jobs:
         run: |
           # cron 每年會重複，只在 2027 年執行
           [ "$(date +%Y)" = 2027 ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || exit 0
-          python3 live/fetch.py --activity "$ACTIVITY" --out data/live.json --until 19:45 --every 120 --notify \
+          if [ "$(TZ=Asia/Taipei date +%m)" = 01 ]; then
+            activity=182 title='南區(1)'
+            export TELEGRAM_TOP=8
+          else
+            activity=181 title='中區(1)'
+          fi
+          python3 live/fetch.py --activity "$activity" --title "$title" --out data/live.json --until 19:45 --every 120 --notify \
             --on-change 'cd data && git add live.json && git commit -qm "更新即時成績" && git push -q origin live-data'
