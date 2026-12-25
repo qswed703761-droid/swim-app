@@ -21,6 +21,7 @@ li:last-child{border:0}
 li.us{background:var(--soft)}
 li b{color:var(--accent);text-align:center}
 small{display:block;color:var(--muted);overflow-wrap:anywhere}
+small.up{color:var(--accent);font-weight:700}
 time{font-weight:700;font-variant-numeric:tabular-nums}
 .empty{color:var(--muted);padding:14px 2px}
 </style>
@@ -52,7 +53,7 @@ function draw(){
   rows.sort(function(a,b){return(+a.rank||1e6)-(+b.rank||1e6)});
   $('list').replaceChildren.apply($('list'),rows.map(function(r){
     var li=el('li'),m=el('span',r.name||r.team);if(r.team.indexOf(WATCH)>-1)li.className='us';
-    m.append(el('small',r.team));if(r.split)m.append(el('small',r.split));if(r.note)m.append(el('small',r.note));
+    m.append(el('small',r.team));if(r.vs){var v=el('small',r.vs);if(r.vs.indexOf('進步')===0)v.className='up';m.append(v)}if(r.split)m.append(el('small',r.split));if(r.note)m.append(el('small',r.note));
     li.append(el('b',r.rank||'—'),m,el('time',r.time||r.status));return li}));
   $('list').hidden=!rows.length;$('msg').hidden=!!rows.length;$('msg').textContent=q?'這個項目沒有符合的成績。':'這個項目還沒有成績。';
   $('ttl').textContent=(data.title||'')+' 即時成績';
