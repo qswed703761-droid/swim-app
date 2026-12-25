@@ -3,6 +3,7 @@ TELEGRAM_WATCH（選填，逗號分隔的隊名或姓名，預設 大里假期�
 TELEGRAM_TOP（選填，例如 8：不看關注名單，改成每個項目比完後推前 8 名）。
 收訊對象由 python3 live/telegram.py 配對：找出對機器人按過 Start 的人，用 token 當密碼加密後
 存成 data/chat.enc（repo 是公開的，不能存明碼），再送一則測試訊息。"""
+import html
 import json
 import os
 import re
@@ -27,7 +28,7 @@ def call(method, **body):
         with urllib.request.urlopen(req, timeout=20) as r:
             return json.load(r)['result']
     except urllib.error.HTTPError as e:
-        print('Telegram 失敗，HTTP', e.code, file=sys.stderr)
+        print('Telegram 失敗', method, e.code, e.read()[:300].decode('utf8', 'replace'), file=sys.stderr)
     except (OSError, ValueError) as e:
         print('Telegram 失敗', type(e).__name__, file=sys.stderr)
     return None
@@ -41,11 +42,17 @@ def chat_id():
 
 
 def send(text):
+    """text 只用 <p>、<br>、<b>、<footer>。Telegram 沒有字級設定，但 rich message 的 footer 會用小字顯示；
+    對方不收 rich message 時改用一般訊息，小字的部分放進引用區塊。"""
     chat = chat_id() if os.environ.get('TELEGRAM_BOT_TOKEN') else None
     if not chat:
         print('Telegram 還沒設定好，略過推播', file=sys.stderr)
         return False
-    return call('sendMessage', chat_id=chat, text=text, disable_web_page_preview=True) is not None
+    if call('sendRichMessage', chat_id=chat, rich_message={'html': text, 'skip_entity_detection': True}):
+        return True
+    for a, b in (('<br>', '\n'), ('<p>', ''), ('</p>', '\n'), ('<footer>', '<blockquote>'), ('</footer>', '</blockquote>\n')):
+        text = text.replace(a, b)
+    return call('sendMessage', chat_id=chat, text=text, parse_mode='HTML', disable_web_page_preview=True) is not None
 
 
 def pair():
@@ -120,25 +127,31 @@ def laps(r, event):
             # 最後一段用減的，各段加總才會等於已知時間
             lap = left if i == idx[-1] else round((t - t0) * ratio[i] / whole, 2)
             left -= lap
-            label = f'{i * 50}–{i * 50 + 50}'
             if relay and len(names) == 4:
                 label = names[i] + (f'({styles[i]})' if styles else '')
             elif styles:
                 label = styles[i]
-            elif total == 100:
-                label = ('前50', '後50')[i]
-            out.append(f"{label} {'約 ' if len(idx) > 1 else ''}{show(lap)}")
+            else:
+                label = ''  # 自由式、仰式等依序每 50 公尺，不用標
+            out.append(f"{label} {'約' if len(idx) > 1 else ''}{show(lap)}".strip())
         d0, t0 = d, t
-    return '\n　分段 ' + '｜'.join(out)
+    return f"<footer>分段 {html.escape('｜'.join(out))}</footer>"
 
 
-def line(r, event):
-    who = f"{r['name'] or '接力'}（{r['team']}）"
+def versus(r):
+    return f"<br>{html.escape(r['vs'])}" if r.get('vs') else ''
+
+
+def person(r):
+    return f"<b>{html.escape(r['name'] or '接力')}</b>（{html.escape(r['team'])}）"
+
+
+def line(r, event, tag=''):
     if not r['time']:
-        s = f"・{who} {r['status']}" + (f"：{r['note']}" if r['note'] else '')
+        s = f"{person(r)} {r['status']}" + (f"：{html.escape(r['note'])}" if r['note'] else '')
     else:
-        s = f"・{who} {r['time']}" + (f" 目前第 {r['rank']} 名" if r['rank'] else '')
-    return s + laps(r, event)
+        s = f"{person(r)} <b>{r['time']}</b>" + (f" 目前第 {r['rank']} 名" if r['rank'] else '')
+    return f'<p>{s}{versus(r)}{tag}</p>{laps(r, event)}'
 
 
 def notify(data):
@@ -175,9 +188,9 @@ def notify_top(data, top):
         if old and old[0] == state and (old[1] or not full):
             continue
         tag = '' if not old else '（更正）' if old[0] != state else '（官網分段已補上）'
-        body = [f"{'🥇🥈🥉'[s[3] - 1] if s[3] <= 3 else f'{s[3]}.'} {r['name'] or '接力'}（{r['team']}）{r['time']}"
-                + laps(r, e['name']) for s, r in zip(state, best)]
-        if send(f"🏊 {data.get('title', '')} 10歲以下男子\n{e['name']} 前 {top} 名{tag}\n" + '\n'.join(body)):
+        body = [f"<p>{'🥇🥈🥉'[s[3] - 1] if s[3] <= 3 else f'{s[3]}.'} {person(r)} <b>{r['time']}</b>"
+                + versus(r) + '</p>' + laps(r, e['name']) for s, r in zip(state, best)]
+        if send(f"<p>🏊 {html.escape(data.get('title', ''))} 10歲以下男子<br><b>{e['name']} 前 {top} 名{tag}</b></p>" + ''.join(body)):
             sent[f'top|{rsid}'] = [state, full]
             count += 1
     return count
@@ -199,15 +212,15 @@ def notify_watched(data):
             if not old:
                 tag = ''
             elif old[0] != state:
-                tag = '\n　（成績更正）'
+                tag = '<br>（成績更正）'
             elif n > old[1]:
-                tag = '\n　（官網分段已補上）'
+                tag = '<br>（官網分段已補上）'
             else:
                 continue
-            new.append((key, [state, n], line(r, e['name']) + tag))
+            new.append((key, [state, n], line(r, e['name'], tag)))
         for i in range(0, len(new), 15):
             part = new[i:i + 15]
-            if send(f"🏊 10歲以下男子 {e['name']}\n" + '\n'.join(x[2] for x in part)):
+            if send(f"<p>🏊 10歲以下男子 <b>{e['name']}</b></p>" + ''.join(x[2] for x in part)):
                 sent.update({k: s for k, s, _ in part})
                 count += 1
     return count
@@ -217,4 +230,4 @@ if __name__ == '__main__':
     problem = pair()
     if problem:
         sys.exit(problem)
-    sys.exit(0 if send('✅ 游泳成績推播測試成功。比賽時，關注的選手一有成績就會傳到這裡。') else 1)
+    sys.exit(0 if send('<p>✅ 游泳成績推播測試成功。比賽時，關注的選手一有成績就會傳到這裡。</p>') else 1)
