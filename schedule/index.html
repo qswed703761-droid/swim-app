@@ -54,6 +54,7 @@ summary{padding:8px 12px;border-top:1px dashed var(--line);font-size:14px;color:
 <div class="late"><span id="lateText" aria-live="polite"></span><button id="minus" aria-label="提早 5 分鐘">−</button><button id="plus" aria-label="延後 5 分鐘">＋</button></div>
 <ol id="list"></ol>
 <p class="note" id="msg" hidden></p>
+<div class="chips" id="jump" hidden></div>
 <p class="note" id="foot">讀取中…</p>
 </main>
 <script>
@@ -69,9 +70,10 @@ function heatAt(e,h){return e[7]+Math.max(0,h-1-e[5]+e[8])*(e[6]+data.gap)}
 function match(e){
   if(on.ours&&!ours(e))return false;
   if((on['男']||on['女'])&&!on[e[3]])return false;
-  var relay=e[4].indexOf('接力')>-1,styles=['自由式','仰式','蛙式','蝶式','混合式'].filter(function(k){return on[k]});
-  if(!styles.length&&!on['接力'])return true;
-  return relay?!!on['接力']:styles.some(function(k){return e[4].indexOf(k)>-1});
+  if(on['接力']&&e[4].indexOf('接力')<0)return false;
+  // 泳式包含同泳式的接力，例如「混」也列出 4×50 混合式接力
+  var styles=['自由式','仰式','蛙式','蝶式','混合式'].filter(function(k){return on[k]});
+  return !styles.length||styles.some(function(k){return e[4].indexOf(k)>-1});
 }
 function chip(label,pressed,click){var b=el('button',label);b.setAttribute('aria-pressed',pressed);b.addEventListener('click',click);return b}
 function dayStart(m,d){return Date.parse(m.days[d]+'T00:00+08:00')/1000}
@@ -92,12 +94,14 @@ function heats(e){
   }
   return box;
 }
+function dayName(d){var t=new Date(d+'T00:00Z');return(t.getUTCMonth()+1)+'/'+t.getUTCDate()+'（'+WEEK[t.getUTCDay()]+'）'}
+function found(r,q){return(r[2]+' '+r[3]).indexOf(q)>-1}
 function draw(){
   var m=data.meets[meet],q=$('q').value.trim(),out=[],named=!m.guess;
   $('basis').hidden=named;
   $('basis').textContent=named?'':'分組還沒公布。以下是用「'+m.guess+'」的項目順序和組數推估，正式賽程可能不同。';
-  $('days').replaceChildren.apply($('days'),m.days.map(function(d,i){var t=new Date(d+'T00:00Z');
-    return chip((t.getUTCMonth()+1)+'/'+t.getUTCDate()+'（'+WEEK[t.getUTCDay()]+'）',i===day,function(){day=i;draw()})}));
+  $('days').replaceChildren.apply($('days'),m.days.map(function(d,i){
+    return chip(dayName(d),i===day,function(){day=i;draw()})}));
   $('filters').replaceChildren.apply($('filters'),FILTERS.map(function(f){return chip(f[1],!!on[f[0]],function(){
     var v=!on[f[0]];
     if(f[0]==='ours'&&v)on['男']=on['女']=false;
@@ -108,7 +112,7 @@ function draw(){
   m.events.forEach(function(e){
     if(e[1]!==day||!match(e))return;
     if(q){(e[9]||[]).forEach(function(r){
-      if((r[2]+' '+r[3]).indexOf(q)<0)return;
+      if(!found(r,q))return;
       out.push([heatAt(e,r[0]),row(e[0],r[2]||r[3],(r[2]?r[3]+' · ':'')+e[4],clock(heatAt(e,r[0])),'第 '+r[0]+' 組 '+r[1]+' 道',heatAt(e,r[0]+1))])});return}
     var li=row(e[0],e[4],e[2].replace('10及以下','10歲以下').replace('18及以上','18歲以上').replace(/^(\d+)[&~](\d+)$/,'$1–$2歲')+' '+e[3]+'子組',clock(e[7]),dur(e[6])+'/組 · '+e[5]+' 組',e[7]+e[8]*(e[6]+data.gap));
     if(e[9])li.append(heats(e));
@@ -116,6 +120,10 @@ function draw(){
   out.sort(function(a,b){return a[0]-b[0]});
   $('list').replaceChildren.apply($('list'),out.map(function(x){return x[1]}));
   $('msg').hidden=!!out.length;$('msg').textContent=q?'這一天沒有找到「'+q+'」的 10歲以下男子項目。':'這一天沒有符合的項目。';
+  var other=m.days.map(function(d,i){return i}).filter(function(i){return i!==day&&m.events.some(function(e){
+    return e[1]===i&&match(e)&&(!q||(e[9]||[]).some(function(r){return found(r,q)}))})});
+  $('jump').hidden=!!out.length||!other.length;
+  $('jump').replaceChildren.apply($('jump'),other.map(function(i){return chip('看 '+dayName(m.days[i])+'的項目',false,function(){day=i;draw()})}));
   $('foot').textContent=m.place+'，每天 8:30 開賽。時間是推估值：每組時間取 115 年中區賽各組最慢選手的平均，再加換場時間，沒有計入休息和頒獎；現場若併組會更早，請提早到檢錄處並以現場廣播為準。資料時間 '+data.updated.slice(5,16).replace('-','/').replace('T',' ')+'，來源中華民國游泳協會。';
 }
 function pick(i){meet=i;day=0;late=0;
