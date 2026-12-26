@@ -94,7 +94,7 @@ function heats(e){
     box.append(el('p','人選'+(e[4].indexOf('混合')>-1?'、棒次':'')+'和總秒數是預測，不是官方名單。括號是 50 公尺秒數：「約」是推估，其他是 114、115 年長池最佳成績。預測日期 '+relay.updated.slice(5).replace('-','/')+'。','about'))}
   for(var h=1;h<=e[5];h++){
     var d=el('div',null,'heat'),ol=el('ol');
-    d.append(el('h3','第 '+h+' 組 · 約 '+clock(heatAt(e,h))),ol);
+    d.append(el('h3','第 '+h+' 組 · 約 '+clock(heatAt(e,h))+' 比賽'),ol);
     e[9].forEach(function(r){if(r[0]!==h)return;
       var li=el('li',null,r[3].indexOf(WATCH)>-1?'us':''),i=teams.findIndex(function(t){return t[0]===r[3]});
       li.append(el('span',r[1]+' 道'));
