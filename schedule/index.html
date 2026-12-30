@@ -111,7 +111,7 @@ function found(r,q){return(r[2]+' '+r[3]).indexOf(q)>-1}
 function draw(){
   var m=data.meets[meet],q=$('q').value.trim(),out=[],named=!m.guess;
   $('basis').hidden=named;
-  $('basis').textContent=named?'':'分組還沒公布。以下是用「'+m.guess+'」的項目順序和組數推估，正式賽程可能不同。';
+  $('basis').textContent=named?'':'項目順序是官方賽程表；分組還沒公布，組數先用「'+m.guess+'」推估，時間會再變動。';
   $('days').replaceChildren.apply($('days'),m.days.map(function(d,i){
     return chip(dayName(d),i===day,function(){day=i;draw()})}));
   $('filters').replaceChildren.apply($('filters'),FILTERS.map(function(f){return chip(f[1],!!on[f[0]],function(){
@@ -126,7 +126,7 @@ function draw(){
     if(q){(e[9]||[]).forEach(function(r){
       if(!found(r,q))return;
       out.push([heatAt(e,r[0]),row(e[0],r[2]||r[3],(r[2]?r[3]+' · ':'')+e[4],clock(heatAt(e,r[0])),'第 '+r[0]+' 組 '+r[1]+' 道',heatAt(e,r[0]+1))])});return}
-    var li=row(e[0],e[4],e[2].replace('10及以下','10歲以下').replace('18及以上','18歲以上').replace(/^(\d+)[&~](\d+)$/,'$1–$2歲')+' '+e[3]+'子組',clock(e[7]),dur(e[6])+'/組 · '+e[5]+' 組',e[7]+e[8]*(e[6]+data.gap));
+    var li=row(e[0],e[4],e[2].replace('10及以下','10歲以下').replace('18及以上','18歲以上').replace(/^(\d+)[&~](\d+)$/,'$1–$2歲')+' '+e[3]+'子組',clock(e[7]),e[5]?dur(e[6])+'/組 · '+e[5]+' 組':'去年沒有人報',e[7]+e[8]*(e[6]+data.gap));
     if(e[9])li.append(heats(e));
     out.push([e[7],li])});
   out.sort(function(a,b){return a[0]-b[0]});

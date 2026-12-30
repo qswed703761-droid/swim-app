@@ -1,17 +1,18 @@
 """抓中華泳協賽程與分組，估算每個項目的開始時間，寫成 data.json 給 schedule/index.html 用。
 
 更新：python3 schedule/build.py
-分組公布前（官網還沒有任何項目）用去年同一場的賽程和組數預估；公布後重跑一次，
-就會自動換成正式分組，並帶出 10歲以下男子每位選手的組次、水道。
+分組公布前（官網還沒有任何項目）用官方賽程表的項目順序，加上去年同一場的組數預估；
+公布後重跑一次，就會自動換成正式分組，並帶出 10歲以下男子每位選手的組次、水道。
 
-baseline.json 是去年中區(1)、(2) 的賽程、組數與每組時間，賽季中不會變；
-要重做才執行：python3 schedule/build.py --baseline
+baseline.json 是官方三天賽程表的項目順序、去年各場的組數和去年中區的每組時間，賽季中不會變；
+官方賽程表有改、或要重做才執行（約 10 分鐘，需要 pdftotext）：python3 schedule/build.py --baseline
 """
 import datetime as dt
 import html
 import json
 import re
 import statistics
+import subprocess
 import sys
 import urllib.parse
 import urllib.request
@@ -21,12 +22,18 @@ from pathlib import Path
 HERE = Path(__file__).parent
 NOW = 'https://ctsa.utk.com.tw/CTSA/public/race/'
 LAST = 'https://ctsa.utk.com.tw/CTSA_115/public/race/'
-PROGRAM, REFS = '166', ['166', '177']  # 115年中區(1) 的賽程；115年中區(1)、(2) 的成績
+PDF = 'https://ctsa.utk.com.tw/CTSA_WEB/Upload/news/116/'
+PROGRAMS = ['賽程表-116中區(1)-3天.pdf', '賽程表-116北區(1)-3天.pdf']  # 官方賽程表，兩份的項次相同
+REFS = ['166', '177']  # 估每組時間用的成績：115年中區(1)、中區(2)
 MEETS = [
     {'id': '181', 'name': '116年全國中區(1)', 'place': '臺中市北區國民運動中心',
-     'days': ['2027-02-19', '2027-02-20', '2027-02-21'], 'guess': '115年全國中區(1)'},
+     'days': ['2027-02-19', '2027-02-20', '2027-02-21'], 'last': '166', 'last_name': '115年全國中區(1)'},
     {'id': '182', 'name': '116年全國南區(1)', 'place': '高雄市立國際游泳池',
      'days': ['2027-01-09', '2027-01-10']},
+    {'id': '183', 'name': '116年全國北區A(1)', 'place': '新北市永和區秀朗國民小學',
+     'days': ['2027-01-24', '2027-01-25', '2027-01-26'], 'last': '168', 'last_name': '115年全國北區A(1)'},
+    {'id': '184', 'name': '116年全國北區B(1)', 'place': '新北市永和區秀朗國民小學',
+     'days': ['2027-01-27', '2027-01-28', '2027-01-29'], 'last': '169', 'last_name': '115年全國北區B(1)'},
 ]
 START = 8 * 60 + 30  # 官方每天開賽時間
 HEAT_GAP, EVENT_GAP = 20, 55  # 每組、每個項目之間的換場秒數（估計值）
@@ -128,8 +135,29 @@ def keys(e):
     return [f'{e["age"]}|{e["sex"]}|{e["item"]}', f'{e["sex"]}|{e["item"]}', e['item']]
 
 
+def program(name):
+    """[[項次, 第幾天(0起), 年齡, 性別, 項目]]，讀官方賽程表 PDF；一列是「女項次 組別 項目 男項次」"""
+    with urllib.request.urlopen(PDF + urllib.parse.quote(name), timeout=60) as r:
+        text = subprocess.run(['pdftotext', '-layout', '-', '-'], input=r.read(), stdout=subprocess.PIPE, check=True).stdout.decode()
+    out, day = [], None
+    for line in text.splitlines():
+        if m := re.search(r'第([一二三四])天', line):
+            day = '一二三四'.index(m[1])
+        elif m := re.match(r'\s*(\d+)\s+(\S.*?)歲級\s+(\S+)\s+(\d+)\s*$', line):
+            age = re.sub(r'\s', '', m[2])
+            out += [[int(m[1]), day, age, '女', m[3]], [int(m[4]), day, age, '男', m[3]]]
+    out.sort()
+    if [e[0] for e in out] != list(range(1, len(out) + 1)) or not out:
+        raise ValueError(f'{name} 項次不連續')
+    return out
+
+
 def baseline():
-    refs, slow = {i: events(LAST, i) for i in REFS}, {}
+    plans = [program(p) for p in PROGRAMS]
+    if any(p != plans[0] for p in plans):
+        raise ValueError('中區、北區的賽程表不同，要分開存')
+    lasts = [m['last'] for m in MEETS if 'last' in m]
+    refs, slow = {i: events(LAST, i) for i in dict.fromkeys(REFS + lasts)}, {}
     for e in (e for i in REFS for e in refs[i]):
         last = {}
         for heat, *_, t in e['rows']:
@@ -139,15 +167,31 @@ def baseline():
             slow.setdefault(k, []).extend(last.values())
     write('baseline.json', {
         'times': {k: round(statistics.mean(v)) for k, v in slow.items() if v},  # 各組最慢選手的平均
-        'program': [{k: e[k] for k in ('no', 'date', 'age', 'sex', 'item', 'heats', 'run')} for e in refs[PROGRAM]]})
+        'program': plans[0],
+        'heats': {i: heat_counts(refs[i]) for i in lasts}})
+
+
+def heat_counts(evs):
+    """{年齡|性別|項目: [組數, 自己要花時間的組數]}"""
+    return {keys(e)[0]: [e['heats'], e['run']] for e in evs}
+
+
+def planned(meet, base):
+    """官方項目順序 + 去年組數。去年沒人報的項目列 0 組、不算時間。"""
+    out = []
+    for no, day, age, sex, item in base['program']:
+        e = {'no': no, 'date': day, 'age': age, 'sex': sex, 'item': item}
+        e['heats'], e['run'] = base['heats'][meet['last']].get(keys(e)[0], [0, 0])
+        out.append(e)
+    return out
 
 
 def build(meet, base):
     evs = events(NOW, meet['id'])
     official = bool(evs)
-    if not official and 'guess' not in meet:
+    if not official and 'last' not in meet:
         raise ValueError(f'{meet["name"]} 官網沒有賽程')
-    evs = evs or base['program']
+    evs = evs or planned(meet, base)
     dates = sorted({e['date'] for e in evs})
     if len(dates) != len(meet['days']):
         raise ValueError(f'{meet["name"]} 天數不符：{dates}')
@@ -159,11 +203,11 @@ def build(meet, base):
         if official and e['age'] + e['sex'] == OURS:
             row.append([[h, lane, name, team] for h, lane, team, name, _ in sorted(e['rows'])])
         out.append(row)
-        clock[d] += e['run'] * (sec + HEAT_GAP) + EVENT_GAP
-    print(meet['name'], '正式分組' if official else '用去年預估', len(out), '項，每天結束約',
+        clock[d] += e['run'] * (sec + HEAT_GAP) + (EVENT_GAP if e['heats'] else 0)
+    print(meet['name'], '正式分組' if official else '用去年組數預估', len(out), '項，每天結束約',
           [f'{int(c // 3600)}:{int(c % 3600 // 60):02}' for c in clock])
     return {'name': meet['name'], 'place': meet['place'], 'days': meet['days'],
-            'guess': None if official else meet['guess'], 'events': out}
+            'guess': None if official else meet['last_name'], 'events': out}
 
 
 def write(name, data):
