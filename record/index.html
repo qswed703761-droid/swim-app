@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>比賽記錄</title>
+<meta name="apple-mobile-web-app-title" content="比賽記錄">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="apple-touch-icon.png">
+<script>
+// 這頁只是主畫面圖示的入口，不放任何成績。資料都在需要登入才看得到的 App 裡。
+// 第一次打開顯示安裝說明，並把網址改成 ?go；從主畫面打開的就是 ?go，會直接進 App。
+var APP='https://claude.ai/artifact/1JfaAUH8CeTFrDtMHtxC7b';
+if(location.search==='?go')location.replace(APP);
+else history.replaceState(null,'','?go');
+</script>
+<style>
+:root{color-scheme:light dark}
+body{margin:0;background:#0072b5;color:#fff;font:17px/1.6 system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif}
+main{max-width:460px;margin:auto;padding:40px 20px}
+img{width:120px;border-radius:27px;display:block;box-shadow:0 0 0 3px #ffffff40}
+h1{font-size:30px;margin:18px 0 4px}
+a{display:block;text-align:center;background:#fff;color:#00507f;font-weight:700;border-radius:10px;padding:13px;margin:20px 0;text-decoration:none}
+a:focus-visible{outline:3px solid #e8402a;outline-offset:2px}
+ol{padding-left:1.4em}
+</style>
+</head>
+<body><main>
+<img src="apple-touch-icon.png" alt="跳水入水的泳者">
+<h1>比賽記錄</h1>
+<a href="https://claude.ai/artifact/1JfaAUH8CeTFrDtMHtxC7b">打開 App</a>
+<p>加到 iPhone 主畫面：</p>
+<ol><li>用 Safari 打開這一頁，按「分享」。</li><li>選「加入主畫面」。如果有「打開為網頁 App」的開關，請關掉，才會用 Safari 已登入的帳號。</li><li>按「加入」，之後點跳水圖示就會直接進 App。</li></ol>
+</main></body>
+</html>
