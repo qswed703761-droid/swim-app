@@ -30,14 +30,15 @@ const store=(()=>{
  me.wipe=()=>{for(const k of['recordKey','recordToken','recordMine','recordDirty','recordView'])L.removeItem(k)};
  // 每個連線最多等 20 秒；連不上、逾時和 GitHub 的拒絕要分得出來
  const net=async(u,o)=>{try{return await fetch(u,{cache:'no-store',signal:AbortSignal.timeout(20000),...o})}catch(e){const x=Error(e.message);x.kind=e.name==='TimeoutError'?'slow':navigator.onLine===false?'offline':'net';throw x}};
- const gh=(p,o={})=>net(API+(p?'/'+p:''),{...o,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+me.token(),...o.headers}});
- const fail=async r=>{let m='';try{m=(await r.json()).message||''}catch(e){}const e=Error(m);e.code=r.status;
+ const gh=async(p,o={})=>{const r=await net(API+(p?'/'+p:''),{...o,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+me.token(),...o.headers}});
+  r.step=!p?'查看 repo':p.startsWith('contents/')?(o.method?'寫入記錄':'讀取記錄'):o.method?'建立分支':'查看分支';return r};
+ const fail=async r=>{let m='';try{m=(await r.json()).message||''}catch(e){}const e=Error(m);e.code=r.status;e.step=r.step;
   e.kind=r.status===401?'key':r.status===429||r.status===403&&(/rate limit|abuse/i.test(m)||r.headers.get('x-ratelimit-remaining')==='0')?'rate':r.status===403||r.status===404?'perm':'server';return e};
- const why=e=>({offline:'這台裝置現在沒有網路。',slow:'GitHub 太久沒有回應，請等一下再試。',net:'瀏覽器連不到 api.github.com。可能是網路、防火牆或擋廣告的外掛擋住了，換個網路或關掉外掛再試。',
-  key:'GitHub 不認得這把金鑰（401）。可能沒有複製完整、已過期或被刪掉，請重新複製一次。',
-  perm:`金鑰是對的，但沒有寫入 ${NAME} 的權限（${e.code}）。請到 GitHub 編輯這把金鑰：Repository access 選「Only select repositories」並勾 ${NAME}，Contents 選「Read and write」，存檔後同一把再貼一次。`,
-  rate:'GitHub 暫時限制連線次數，請過幾分鐘再試。',server:`GitHub 回報錯誤（${e.code}），請等一下再試。`,
-  locked:'線上記錄用現在的密碼解不開，所以先不覆蓋它。',busy:'另一台裝置正在同步，請等一下再試。'}[e.kind]||`發生沒預期的錯誤：${e.name} ${e.message}`);
+ const why=e=>(({offline:'這台裝置現在沒有網路。',slow:'GitHub 太久沒有回應，請等一下再試。',net:'瀏覽器連不到 api.github.com。可能是網路、防火牆或擋廣告的外掛擋住了，換個網路或關掉外掛再試。',
+  key:'GitHub 不認得這把金鑰。可能沒有複製完整、已過期或被刪掉，請重新複製一次。',
+  perm:`金鑰是對的，但沒有寫入 ${NAME} 的權限。請到 GitHub 編輯這把金鑰：Repository access 選「Only select repositories」並勾 ${NAME}，Contents 選「Read and write」，存檔後同一把再貼一次。`,
+  rate:'GitHub 暫時限制連線次數，請過幾分鐘再試。',server:`GitHub 回報錯誤，請等一下再試。`,
+  locked:'線上記錄用現在的密碼解不開，所以先不覆蓋它。',busy:'另一台裝置正在同步，請等一下再試。'}[e.kind]||`發生沒預期的錯誤：${e.name} ${e.message}`)+(e.code&&e.step?`［${e.step}，${e.code}${e.message?'，'+e.message.slice(0,80):''}］`:''));
  // 每筆記錄都有 u（修改時間）；兩邊都有時留比較新的，刪除也是一筆 {gone:true}
  const merge=(a,b)=>{const o=empty();for(const k of KINDS)for(const s of[a[k]||{},b[k]||{}])for(const[i,d]of Object.entries(s))if(!o[k][i]||d.u>o[k][i].u)o[k][i]=d;return o};
  const same=(a,b)=>KINDS.every(k=>{const x=a[k]||{},y=b[k]||{},i=Object.keys(x);return i.length===Object.keys(y).length&&i.every(n=>y[n]&&y[n].u===x[n].u)});
