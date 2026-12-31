@@ -6,7 +6,7 @@ self.addEventListener('install', function (e) {
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
-    return Promise.all(ks.filter(function (k) { return k !== VERSION && k.indexOf('relay-') !== 0; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(ks.filter(function (k) { return k !== VERSION && k.indexOf('relay-') !== 0 && k.indexOf('record-') !== 0; }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 // GitHub Pages 的檔案會被瀏覽器留 10 分鐘,所以連網時都用 no-cache 向伺服器確認

@@ -3,34 +3,123 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
 <title>比賽記錄</title>
-<meta name="apple-mobile-web-app-title" content="比賽記錄">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" type="image/png" href="apple-touch-icon.png">
-<script>
-// 這頁只是主畫面圖示的入口，不放任何成績。資料都在需要登入才看得到的 App 裡。
-// 第一次打開顯示安裝說明，並把網址改成 ?go；從主畫面打開的就是 ?go，會直接進 App。
-var APP='https://claude.ai/artifact/1JfaAUH8CeTFrDtMHtxC7b';
-if(location.search==='?go')location.replace(APP);
-else history.replaceState(null,'','?go');
-</script>
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self';manifest-src 'self';worker-src 'self';connect-src 'self' https://api.github.com https://raw.githubusercontent.com;form-action 'none';base-uri 'none'">
+<meta name="theme-color" content="#0072b5">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="比賽記錄">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png">
 <style>
-:root{color-scheme:light dark}
-body{margin:0;background:#0072b5;color:#fff;font:17px/1.6 system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif}
-main{max-width:460px;margin:auto;padding:40px 20px}
-img{width:120px;border-radius:27px;display:block;box-shadow:0 0 0 3px #ffffff40}
-h1{font-size:30px;margin:18px 0 4px}
-a{display:block;text-align:center;background:#fff;color:#00507f;font-weight:700;border-radius:10px;padding:13px;margin:20px 0;text-decoration:none}
-a:focus-visible{outline:3px solid #e8402a;outline-offset:2px}
-ol{padding-left:1.4em}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04202f);--ink:light-dark(#06283d,#e8f6fc);--mute:light-dark(#4b6777,#9dc0d0);--line:light-dark(#cfe0e8,#17455c);--pool:light-dark(#0072b5,#00507f);--water:light-dark(#d9f1fa,#0b364c);--rope:#e8402a;--link:light-dark(#005f98,#6fcdf5);--up:light-dark(#c22e1a,#ff9583)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;background:none;border:0;padding:0 14px}
+:focus-visible{outline:3px solid var(--rope);outline-offset:2px}
+.w{max-width:760px;margin:auto;padding-inline:16px}
+header{background:var(--pool);color:#fff;padding:10px 0 0}
+header .w{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.logo{width:68px;height:64px;margin:0}
+h1{white-space:nowrap;font-size:clamp(22px,6vw,34px);line-height:1.1;margin:0;flex:1}
+nav{display:flex;width:100%;margin-top:10px}
+nav button{flex:1;padding:0 2px;white-space:nowrap;font-weight:700;border-bottom:5px solid transparent;color:#d5effb}
+nav button[aria-selected=true]{color:#fff;border-color:#fff}
+.seg{display:flex;border:2px solid var(--pool);border-radius:8px;overflow:hidden;margin:16px 0}
+.seg button{flex:1;font-weight:500}
+.seg [aria-pressed=true]{background:var(--pool);color:#fff;font-weight:700}
+.add{background:#fff;color:#00507f;border-radius:8px;font-weight:700}
+.next{background:var(--water);padding:12px 0}
+.next b{font-size:18px}
+select,input{width:100%;min-height:48px;padding:8px 12px;border:2px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px}
+h2{font-size:19px;margin:22px 0 4px}
+h3{font-size:15px;margin:16px 0 4px;color:var(--mute);font-weight:500}
+ol{list-style:none;margin:0;padding:0}
+.n{font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums;font-weight:700}
+.it{width:100%;display:grid;grid-template-columns:4.2em 1fr auto;gap:2px 12px;align-items:center;text-align:start;padding:12px 0;border-top:1px solid var(--line)}
+.it .no{color:var(--mute)}.it .ev{font-size:22px;font-weight:700}
+.it .hl{font-size:26px;line-height:1.1;text-align:end}.it .hl small{display:block;font:500 13px sans-serif;color:var(--mute)}
+.lanes{grid-column:1/-1;display:flex;height:30px;background:var(--water);margin-top:6px}
+.lanes i{flex:1;display:grid;place-items:center;font-style:normal;font-size:14px;color:var(--mute);border-inline-start:3px dotted var(--bg)}
+.lanes i:first-child{border:0}.lanes i.me{background:var(--rope);color:#fff;font-size:18px}
+.res{grid-column:1/-1;font-size:15px}
+.bests{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:6px}
+.bests button{background:var(--water);border-radius:8px;padding:8px 10px;text-align:start;line-height:1.25}
+.bests b{display:block;font-size:22px}
+.bests [aria-pressed=true]{background:var(--pool);color:#fff}
+svg{display:block;width:100%;height:210px;margin:12px 0}
+#chart text{font:700 14px system-ui,-apple-system,sans-serif;fill:var(--ink)}
+.r{width:100%;display:grid;grid-template-columns:1fr auto;gap:0 12px;text-align:start;padding:10px 0;border-top:1px solid var(--line)}
+.r .t{font-size:22px;text-align:end}
+.r small{font-size:14px;color:var(--mute)}.r .d{text-align:end}.r .up{color:var(--up);font-weight:700}
+.big{width:100%;min-height:52px;background:var(--pool);color:#fff;border-radius:8px;font-weight:700;font-size:18px;margin-bottom:10px}
+.rl{padding:10px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:2px 12px}.rl .t{font-size:22px}
+.legs{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.legs span{background:var(--water);border-radius:6px;padding:5px 6px;font-size:14px;line-height:1.35}.legs small{display:block;font-size:13px;color:var(--mute)}
+.legs .me{background:var(--pool);color:#fff;font-weight:700}.legs .me small{color:#fff}
+.rl .sub{grid-column:1/-1;font-size:14px;color:var(--mute)}
+.reps{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:20px}.reps .f{color:var(--up)}
+.r .nt{grid-column:1/-1;font-size:15px;overflow-wrap:anywhere;white-space:pre-line}
+.one{display:flex;gap:8px}.one button{flex:none;border:2px solid var(--pool);border-radius:8px;font-weight:700}
+#preps{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#preps:empty{display:none}#preps button{background:var(--water);border-radius:8px;font-size:18px}
+#psum{margin:10px 0 0}
+textarea{font:inherit;width:100%;min-height:76px;padding:8px 12px;border:2px solid var(--line);border-radius:8px;background:var(--bg)}
+.msg{padding:28px 0;color:var(--mute)}
+dialog{width:min(480px,calc(100vw - 24px));max-height:92dvh;overflow:auto;border:0;border-radius:14px;padding:18px;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#04202fb0}
+dialog h2{margin:0 0 8px;font-size:22px}
+label{display:block;font-size:14px;color:var(--mute);margin-top:10px}label>*{color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.act{display:flex;gap:8px;margin-top:16px}
+.act .ok{flex:1;background:var(--pool);color:#fff;border-radius:8px;font-weight:700}
+.act .del{color:var(--up)}
+.err{color:var(--up);min-height:1.5em;margin:6px 0 0;font-size:14px}
+#toast{position:fixed;inset:auto 16px 20px;max-width:440px;margin:auto;background:var(--ink);color:var(--bg);border-radius:10px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:8px}
+#toast span{flex:1}#toast button{font-weight:700;text-decoration:underline}
+.link{color:var(--link);font-weight:700;padding:0}
+#lock{padding:28px 0;max-width:420px;margin:auto}
+#lock button,.go{width:100%;background:var(--pool);color:#fff;border-radius:8px;font-weight:700;margin-top:12px}
+#sync{display:block;width:100%;text-align:start;margin:28px 0 24px;padding:10px 0;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+#sync b{color:var(--link)}
+#sdlg ol{padding-inline-start:1.4em;font-size:15px}#sdlg a{color:var(--link)}#sdlg ol,#sdlg li{list-style:decimal}
 </style>
 </head>
-<body><main>
-<img src="apple-touch-icon.png" alt="跳水入水的泳者">
-<h1>比賽記錄</h1>
-<a href="https://claude.ai/artifact/1JfaAUH8CeTFrDtMHtxC7b">打開 App</a>
-<p>加到 iPhone 主畫面：</p>
-<ol><li>用 Safari 打開這一頁，按「分享」。</li><li>選「加入主畫面」。如果有「打開為網頁 App」的開關，請關掉，才會用 Safari 已登入的帳號。</li><li>按「加入」，之後點跳水圖示就會直接進 App。</li></ol>
-</main></body>
+<body>
+<header><div class="w"><svg class="logo" viewBox="60 60 320 280" role="img" aria-label="跳水入水的泳者"><g transform="translate(66 84) rotate(33)"><path d="M0 47Q34 38 78 33L84 55Q40 57 2 53Q-6 51 0 47Z" fill="#f2b98c"/><path d="M4 51Q42 50 82 45L84 55Q40 57 2 53Z" fill="#d18f62"/><path d="M118 24Q150 18 176 30L178 50Q150 62 118 58Z" fill="#f2b98c"/><path d="M118 47Q150 52 178 43L178 50Q150 62 118 58Z" fill="#d18f62"/><path d="M72 34Q98 25 124 24L124 58Q98 60 74 55Z" fill="#e8402a"/><path d="M73 48Q98 52 124 49L124 58Q98 60 74 55Z" fill="#b52b19"/><ellipse cx="195" cy="45" rx="20" ry="16" fill="#f2b98c"/><path d="M192 29Q216 30 215.500 45Q215 60 192 61Q200 45 192 29Z" fill="#fff"/><path d="M163 29Q205 20 276 34Q286 38 276 41Q212 38 168 47Z" fill="#f2b98c"/><path d="M168 42Q212 33 280 39L276 41Q212 38 168 47Z" fill="#d18f62"/></g><path d="M40 300Q90 280 140 300T240 300T340 300T440 300V400H40Z" fill="#8fd6f3"/></svg><h1>游泳比賽記錄</h1><button class="add" id="add">記成績</button>
+<nav role="tablist"><button role="tab" id="t-items">比賽項目</button><button role="tab" id="t-best">最佳成績</button><button role="tab" id="t-meets">每場成績</button><button role="tab" id="t-prac">練習</button></nav></div></header>
+<div class="next" id="next" hidden><div class="w"></div></div>
+<main class="w">
+<form id="lock" hidden><h2>輸入密碼</h2><p>這台裝置只要輸入一次，之後會記住。</p><label>密碼（大小寫和橫線都可以不管）<input id="pw" type="password" autocomplete="current-password" autocapitalize="characters"></label><p class="err" id="lerr" role="alert"></p><button id="unlock">打開</button></form>
+<div id="body" hidden>
+<div class="seg" id="who"></div>
+<p class="msg" id="msg">讀取中…</p>
+<section id="items" hidden><select id="meet" aria-label="選擇比賽"></select><div id="ilist"></div><button class="link" id="copy">複製這張項目表</button></section>
+<section id="best" hidden><div class="bests" id="bests"></div><h2 id="evname"></h2><svg id="chart" role="img" aria-label="成績變化"></svg><ol id="hist"></ol></section>
+<section id="meets" hidden></section>
+<section id="prac" hidden><button class="big" id="padd">記練習秒數</button><select id="pf" aria-label="篩選練習項目"></select><p id="psum"></p><div id="plist"></div></section>
+<button id="sync"></button></div></main>
+<dialog id="dlg"><form id="form"><h2 id="fh">記成績</h2>
+<div class="two"><label>選手<select id="f-who"></select></label><label>項目<select id="f-ev"></select></label></div>
+<label>比賽名稱<input id="f-meet" list="names" autocomplete="off"></label><datalist id="names"></datalist>
+<div class="two"><label>日期<input id="f-date" type="date"></label><label>種類<select id="f-relay"><option value="">個人項目</option><option>自接</option><option>混接</option></select></label></div>
+<label>成績（可只打數字，11907 就是 1:19.07）<input id="f-time" inputmode="decimal" autocomplete="off"></label>
+<label>每 50 公尺分段（可不填，用空格分開）<input id="f-split" autocomplete="off"></label>
+<p class="err" id="err" role="alert"></p>
+<div class="act"><button type="button" class="del" id="del">刪除</button><button type="button" id="cancel">取消</button><button class="ok" id="save">儲存</button></div></form></dialog>
+<dialog id="pdlg"><form id="pform"><h2 id="ph">記練習秒數</h2>
+<div class="two"><label>選手<select id="p-who"></select></label><label>日期<input id="p-date" type="date"></label></div>
+<div class="two"><label>距離<select id="p-dist"><option>25</option><option selected>50</option><option>100</option><option>200</option><option>400</option></select></label><label>泳式<select id="p-stroke"><option>自</option><option>蝶</option><option>仰</option><option>蛙</option><option>混</option><option>打水</option></select></label></div>
+<label for="p-times">秒數（只打數字，3520 就是 35.20）</label><div class="one"><input id="p-times" inputmode="decimal" autocomplete="off"><button type="button" id="pmore">加一趟</button></div><div id="preps"></div>
+<label>備註<textarea id="p-note" placeholder="例如：出發有跳台、每趟休息 1 分鐘"></textarea></label>
+<p class="err" id="perr" role="alert"></p>
+<div class="act"><button type="button" class="del" id="pdel">刪除</button><button type="button" id="pcancel">取消</button><button class="ok" id="psave">儲存</button></div></form></dialog>
+<dialog id="sdlg"><h2>同步設定</h2><p id="sinfo"></p>
+<div id="setup"><ol><li><a id="mk" target="_blank" rel="noopener" href="https://github.com/settings/personal-access-tokens/new?name=swim-record&amp;description=swim-record-sync&amp;expires_in=365&amp;contents=write">到 GitHub 建立金鑰</a>（連結已填好名稱和一年期限）。</li><li>Repository access 選「Only select repositories」，只勾 swim-app。</li><li>Permissions 要有 Contents：Read and write。</li><li>按 Generate token，複製後貼到下面。</li></ol>
+<form id="sform"><label>GitHub 金鑰<input id="tok" type="password" autocomplete="off" placeholder="github_pat_…"></label><p class="err" id="serr" role="alert"></p><button class="go">儲存並同步</button></form></div>
+<div class="act"><button type="button" class="del" id="forget">移除金鑰</button><button type="button" class="del" id="wipe">清除這台裝置</button><button type="button" id="sclose">關閉</button></div></dialog>
+<div id="toast" role="status" hidden><span></span><button id="undo">復原</button></div>
+<script src="store.js"></script>
+<script src="app.js"></script>
+</body>
 </html>
