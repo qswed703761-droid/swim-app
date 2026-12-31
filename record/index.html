@@ -79,7 +79,7 @@ label{display:block;font-size:14px;color:var(--mute);margin-top:10px}label>*{col
 #lock button,.go{width:100%;background:var(--pool);color:#fff;border-radius:8px;font-weight:700;margin-top:12px}
 #sync{display:block;width:100%;text-align:start;margin:28px 0 24px;padding:10px 0;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
 #sync b{color:var(--link)}
-#sdlg ol{padding-inline-start:1.4em;font-size:15px}#sdlg a{color:var(--link)}#sdlg ol,#sdlg li{list-style:decimal}
+#sdlg p{font-size:15px}#sdlg ol{padding-inline-start:1.4em;font-size:15px}#sdlg a{color:var(--link)}#sdlg ol,#sdlg li{list-style:decimal}
 </style>
 </head>
 <body>
@@ -112,7 +112,7 @@ label{display:block;font-size:14px;color:var(--mute);margin-top:10px}label>*{col
 <p class="err" id="perr" role="alert"></p>
 <div class="act"><button type="button" class="del" id="pdel">刪除</button><button type="button" id="pcancel">取消</button><button class="ok" id="psave">儲存</button></div></form></dialog>
 <dialog id="sdlg"><h2>同步設定</h2><p id="sinfo"></p>
-<div id="setup"><ol><li><a id="mk" target="_blank" rel="noopener" href="https://github.com/settings/personal-access-tokens/new?name=swim-record&amp;description=swim-record-sync&amp;expires_in=365&amp;contents=write">到 GitHub 建立金鑰</a>（連結已填好名稱和一年期限）。</li><li>Repository access 選「Only select repositories」，只勾 swim-app。</li><li>Permissions 要有 Contents：Read and write。</li><li>按 Generate token，複製後貼到下面。</li></ol>
+<div id="setup"><ol><li><a id="mk" target="_blank" rel="noopener" href="https://github.com/settings/personal-access-tokens/new?name=swim-record&amp;description=swim-record-sync&amp;expires_in=365&amp;contents=write">到 GitHub 建立金鑰</a>（連結已填好名稱和一年期限）。</li><li>Repository access 選「Only select repositories」，只勾 swim-app。</li><li>Permissions 的 Contents 要是「Read and write」（預設只能讀，不改就會失敗）。</li><li>按 Generate token，複製後貼到下面。</li></ol><p>已經有金鑰但權限不夠：到 <a target="_blank" rel="noopener" href="https://github.com/settings/personal-access-tokens">金鑰清單</a>改好存檔，同一把再貼一次就行。</p>
 <form id="sform"><label>GitHub 金鑰<input id="tok" type="password" autocomplete="off" placeholder="github_pat_…"></label><p class="err" id="serr" role="alert"></p><button class="go">儲存並同步</button></form></div>
 <div class="act"><button type="button" class="del" id="forget">移除金鑰</button><button type="button" class="del" id="wipe">清除這台裝置</button><button type="button" id="sclose">關閉</button></div></dialog>
 <div id="toast" role="status" hidden><span></span><button id="undo">復原</button></div>
