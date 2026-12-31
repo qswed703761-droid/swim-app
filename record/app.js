@@ -41,9 +41,8 @@ function drawItems(){
   if(i.date!==last)out.push(el('h2','',`${mdw(i.date)}`+(last?'':`　${i.group}`)));last=i.date;
   const r=of(i.who,i.ev).find(s=>!s.relay&&s.date>=cur.start&&s.date<=cur.end),hl=el('span','hl n',`${i.heat}-${i.lane}`);
   hl.append(el('small','',`第 ${i.heat} 組第 ${i.lane} 道`));
-  const la=el('span','lanes n');for(let k=cur.lane0;k<=cur.lane1;k++)la.append(el('i',k===i.lane?'me':'',String(k)));
   const b=best(i.who,i.ev);
-  const b1=el('button','it',el('span','no n',`第${i.no}項`),el('span','ev',i.ev),hl,la,
+  const b1=el('button','it',el('span','no n',`第${i.no}項`),el('span','ev',i.ev),hl,
    el('span','res',r?`成績 ${fmt(r.t)}${splits(r)?'　分段 '+splits(r):''}`:i.st?i.st:`${b?`目前最佳 ${fmt(b.t)}　`:''}點一下記成績`));
   b1.onclick=()=>open(r||{who:i.who,ev:i.ev,meet:cur.short,date:cur.start});out.push(b1);
  }
