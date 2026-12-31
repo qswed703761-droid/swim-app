@@ -168,7 +168,7 @@ $('lock').onsubmit=async e=>{e.preventDefault();$('unlock').disabled=true;$('ler
  $('unlock').disabled=false};
 $('sync').onclick=()=>{store.onstatus();$('serr').textContent='';$('sdlg').showModal()};$('sclose').onclick=()=>$('sdlg').close();
 $('sform').onsubmit=async e=>{e.preventDefault();const t=$('tok').value.trim();if(!t)return $('serr').textContent='請貼上金鑰。';
- $('serr').textContent='檢查中…';const m=await store.setToken(t);$('serr').textContent=m;if(!m){$('tok').value='';$('sdlg').close();say('已開始同步')}};
+ const b=e.submitter;if(b)b.disabled=true;$('serr').textContent='檢查中…';const m=await store.setToken(t);if(b)b.disabled=false;$('serr').textContent=m;if(!m){$('tok').value='';$('sdlg').close();say('已開始同步')}};
 $('forget').onclick=()=>{store.setToken('');store.onstatus()};
 let sure=0;$('wipe').onclick=()=>{if(Date.now()-sure>5000){sure=Date.now();$('sinfo').textContent=(store.pending()?'注意：這台還有沒上傳的記錄，清除後就找不回來。':'')+'再按一次「清除這台裝置」，就會移除密碼、金鑰和這台的記錄。';return}store.wipe();location.reload()};
 addEventListener('online',()=>store.sync());
