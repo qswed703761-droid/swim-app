@@ -39,9 +39,10 @@ function drawItems(){
  const it=cur.items.filter(i=>i.who===st.who).sort((a,b)=>a.no-b.no),out=[];let last='';
  for(const i of it){
   if(i.date!==last)out.push(el('h2','',`${mdw(i.date)}`+(last?'':`　${i.group}`)));last=i.date;
-  const hl=el('span','hl n',`${i.heat}-${i.lane}`);
+  const b=best(i.who,i.ev),hl=el('span','hl n',`${i.heat}-${i.lane}`);
   hl.append(el('small','',`第 ${i.heat} 組第 ${i.lane} 道`));
-  out.push(el('div','it',el('span','no n',`第${i.no}項`),el('span','ev',i.ev),hl,i.st?el('span','res',i.st):null));
+  out.push(el('div','it',el('span','no n',`第${i.no}項`),el('span','ev',i.ev),hl,
+   el('span','res',[b?`最佳成績 ${fmt(b.t)}`:'還沒有成績',i.st].filter(Boolean).join('　'))));
  }
  $('ilist').replaceChildren(...(out.length?out:[el('p','msg',`${WHO[st.who]}沒有報這一場。`)]));
  $('copy').onclick=()=>{const t=Object.keys(WHO).map(w=>{let l='';return cur.items.filter(i=>i.who===w).sort((a,b)=>a.no-b.no).map(i=>{const h=i.date!==l?`${mdw(i.date)}${l?'':` ${WHO[w]} ${i.group}`}\n`:'';l=i.date;return`${h}第${i.no}項 ${i.ev} ${i.heat}-${i.lane}`}).join('\n')}).filter(Boolean).join('\n\n');
